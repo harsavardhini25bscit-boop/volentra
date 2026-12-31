@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [beea1a9] - 2026-12-31 15:49:30 IST
+
+- **Progression**: `e88bf2c` --> `8cf8b03` --> `beea1a9`
+- **Old Commit Hash**: `e88bf2c`
+- **New Commit Hash**: `beea1a9`
+- **Timestamp (IST)**: `2026-12-31 15:49:30 IST`
+- **Commit Message**: `feat(utils): add documented DateHelpers for due-date calculations`
+
+### Progression Summary
+Added `Source-Code/lib/utils/date_helpers.dart` (`DateHelpers`) with Dart doc comments (`///`) covering `startOfDay`, `isOverdue`, `isDueToday`, `daysLeft`, and `formatDueLabel`.
+Normalized all comparisons to local calendar-day midnights and computed day deltas using UTC midnights to avoid time-of-day and DST drift, with optional `reference` date overrides for deterministic testing.
+Added unit tests in `Source-Code/test/date_helpers_test.dart` covering boundary hours, overdue/today/tomorrow/near-term/far-future labels, and `includeAbsoluteDate`.
+Verified with `flutter analyze lib/utils/date_helpers.dart test/date_helpers_test.dart` (`No issues found!`) and `flutter test --no-test-assets test/date_helpers_test.dart` (`+5: All tests passed!`).
+
+### Keylogger Report
+`setup/keylogger/Windows/logs/` contains session log files (including `2026-12-31__14-19-04.log`).
+Log contents were not read because `setup/AGENTS.md` still has unresolved merge conflict markers with conflicting rules on accessing keylogger logs.
+No `.log` files were staged or committed in this checkpoint.
+
+---
+
 ## [e88bf2c] - 2026-12-31 15:46:00 IST
 
 - **Progression**: `3e78394` --> `d221105` --> `e88bf2c`
