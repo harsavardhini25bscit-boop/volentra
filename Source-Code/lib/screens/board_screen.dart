@@ -1,18 +1,23 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../models/opportunity_model.dart';
 import '../models/user_model.dart';
 import '../providers/auth_provider.dart';
 import '../theme/app-theme.dart';
+import '../widgets/opportunity_card.dart';
+import 'post_opportunity_screen.dart';
 
 /// Authenticated Volentra community response board with personalised
-/// time-of-day greeting, current date, live user/session data, dispatch
-/// summary, and a confirmed logout flow.
-class BoardScreen extends StatelessWidget {
+/// time-of-day greeting, current date, live user/session data, opportunities
+/// list rendered via [ListView.separated], floating action button to post new
+/// opportunities, and a confirmed logout flow.
+class BoardScreen extends StatefulWidget {
   const BoardScreen({
     super.key,
     this.onLogout,
     this.now,
+    this.initialOpportunities,
   });
 
   /// Invoked after the user confirms logout in the confirmation dialog.
@@ -20,6 +25,26 @@ class BoardScreen extends StatelessWidget {
 
   /// Optional clock override for deterministic display/testing.
   final DateTime? now;
+
+  /// Optional initial opportunity list override; defaults to
+  /// [SampleOpportunities.all].
+  final List<Opportunity>? initialOpportunities;
+
+  @override
+  State<BoardScreen> createState() => _BoardScreenState();
+}
+
+class _BoardScreenState extends State<BoardScreen> {
+  late final List<Opportunity> _opportunities;
+  final Set<String> _completedIds = <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    _opportunities = List<Opportunity>.of(
+      widget.initialOpportunities ?? SampleOpportunities.all,
+    );
+  }
 
   String _greetingFor(DateTime dateTime) {
     final hour = dateTime.hour;
@@ -76,6 +101,34 @@ class BoardScreen extends StatelessWidget {
     return '${local.day} ${months[local.month - 1]} ${local.year}';
   }
 
+  OpportunityRequestStatus _statusFor(Opportunity opportunity) {
+    if (_completedIds.contains(opportunity.id)) {
+      return OpportunityRequestStatus.completed;
+    }
+    if (opportunity.urgency == OpportunityUrgency.critical) {
+      return OpportunityRequestStatus.assigned;
+    }
+    if (opportunity.phase == OpportunityPhase.readiness) {
+      return OpportunityRequestStatus.pending;
+    }
+    return OpportunityRequestStatus.open;
+  }
+
+  Future<void> _openPostOpportunity() async {
+    final created = await Navigator.of(context).push<Opportunity>(
+      MaterialPageRoute<Opportunity>(
+        builder: (_) => const PostOpportunityScreen(),
+      ),
+    );
+    if (created == null || !mounted) return;
+    setState(() => _opportunities.insert(0, created));
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text('Posted "${created.title}" to the board.')),
+      );
+  }
+
   Future<void> _confirmLogout(BuildContext context) async {
     final colors = Theme.of(context).colorScheme;
     final confirmed = await showDialog<bool>(
@@ -109,8 +162,8 @@ class BoardScreen extends StatelessWidget {
     );
 
     if (confirmed != true || !context.mounted) return;
-    if (onLogout != null) {
-      onLogout!();
+    if (widget.onLogout != null) {
+      widget.onLogout!();
       return;
     }
     await context.read<AuthProvider>().logout();
@@ -126,11 +179,16 @@ class BoardScreen extends StatelessWidget {
     final auth = context.watch<AuthProvider>();
     final user = auth.currentUser;
 
-    final currentDate = now ?? DateTime.now();
+    final currentDate = widget.now ?? DateTime.now();
     final formattedDate = _formatDate(currentDate);
     final displayName = user?.name ?? 'Responder';
     final firstName = displayName.trim().split(RegExp(r'\s+')).first;
     final greeting = '${_greetingFor(currentDate)}, $firstName';
+
+    final actionCount = _opportunities
+        .where((opp) => opp.phase == OpportunityPhase.action)
+        .length;
+    final completedCount = _completedIds.length;
 
     return Scaffold(
       appBar: AppBar(
@@ -166,6 +224,12 @@ class BoardScreen extends StatelessWidget {
           const SizedBox(width: AppSpacing.xs),
         ],
       ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _openPostOpportunity,
+        tooltip: 'Post opportunity',
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('Post opportunity'),
+      ),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -173,7 +237,12 @@ class BoardScreen extends StatelessWidget {
             final isWide = constraints.maxWidth >= 700;
 
             return SingleChildScrollView(
-              padding: AppSpacing.screenPadding,
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.lg,
+                AppSpacing.lg,
+                AppSpacing.section * 2,
+              ),
               child: Center(
                 child: ConstrainedBox(
                   constraints: BoxConstraints(maxWidth: maxWidth),
@@ -200,8 +269,18 @@ class BoardScreen extends StatelessWidget {
                           children: [
                             Expanded(
                               child: _BoardMetricCard(
-                                label: 'Active Alerts',
-                                value: '3',
+                                label: 'Opportunities',
+                                value: '${_opportunities.length}',
+                                icon: Icons.volunteer_activism_outlined,
+                                accent: colors.primary,
+                                containerColor: colors.primaryContainer,
+                              ),
+                            ),
+                            const SizedBox(width: AppSpacing.md),
+                            Expanded(
+                              child: _BoardMetricCard(
+                                label: 'Action Phase',
+                                value: '$actionCount',
                                 icon: Icons.warning_amber_rounded,
                                 accent: semantic.warning,
                                 containerColor: semantic.warningContainer,
@@ -210,18 +289,8 @@ class BoardScreen extends StatelessWidget {
                             const SizedBox(width: AppSpacing.md),
                             Expanded(
                               child: _BoardMetricCard(
-                                label: 'Teams On Duty',
-                                value: '12',
-                                icon: Icons.groups_rounded,
-                                accent: colors.primary,
-                                containerColor: colors.primaryContainer,
-                              ),
-                            ),
-                            const SizedBox(width: AppSpacing.md),
-                            Expanded(
-                              child: _BoardMetricCard(
-                                label: 'Resolved Today',
-                                value: '8',
+                                label: 'Completed',
+                                value: '$completedCount',
                                 icon: Icons.check_circle_outline_rounded,
                                 accent: semantic.success,
                                 containerColor: semantic.successContainer,
@@ -236,29 +305,29 @@ class BoardScreen extends StatelessWidget {
                               children: [
                                 Expanded(
                                   child: _BoardMetricCard(
-                                    label: 'Active Alerts',
-                                    value: '3',
-                                    icon: Icons.warning_amber_rounded,
-                                    accent: semantic.warning,
-                                    containerColor: semantic.warningContainer,
+                                    label: 'Opportunities',
+                                    value: '${_opportunities.length}',
+                                    icon: Icons.volunteer_activism_outlined,
+                                    accent: colors.primary,
+                                    containerColor: colors.primaryContainer,
                                   ),
                                 ),
                                 const SizedBox(width: AppSpacing.md),
                                 Expanded(
                                   child: _BoardMetricCard(
-                                    label: 'Teams On Duty',
-                                    value: '12',
-                                    icon: Icons.groups_rounded,
-                                    accent: colors.primary,
-                                    containerColor: colors.primaryContainer,
+                                    label: 'Action Phase',
+                                    value: '$actionCount',
+                                    icon: Icons.warning_amber_rounded,
+                                    accent: semantic.warning,
+                                    containerColor: semantic.warningContainer,
                                   ),
                                 ),
                               ],
                             ),
                             const SizedBox(height: AppSpacing.md),
                             _BoardMetricCard(
-                              label: 'Resolved Today',
-                              value: '8',
+                              label: 'Completed',
+                              value: '$completedCount',
                               icon: Icons.check_circle_outline_rounded,
                               accent: semantic.success,
                               containerColor: semantic.successContainer,
@@ -288,41 +357,51 @@ class BoardScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: AppSpacing.xxl),
 
-                      Text(
-                        'Community Dispatch Board',
-                        style: textTheme.titleLarge?.copyWith(
-                          color: colors.onSurface,
-                        ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Volunteer Opportunities',
+                            style: textTheme.titleLarge?.copyWith(
+                              color: colors.onSurface,
+                            ),
+                          ),
+                          Text(
+                            '${_opportunities.length} listed',
+                            style: textTheme.labelMedium?.copyWith(
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: AppSpacing.md),
-                      _BoardFeedItem(
-                        title: 'Waterlogging cleared near Central Market',
-                        subtitle: 'Ward 4 · Verified by Field Team B · 12m ago',
-                        badge: 'Resolved',
-                        badgeColor: semantic.success,
-                        badgeContainer: semantic.successContainer,
-                        onBadgeColor: semantic.onSuccessContainer,
-                        icon: Icons.water_drop_outlined,
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      _BoardFeedItem(
-                        title: 'Medical supply check requested at East Shelter',
-                        subtitle: 'Zone 2 · Needs 2 volunteers · 28m ago',
-                        badge: 'Priority',
-                        badgeColor: semantic.warning,
-                        badgeContainer: semantic.warningContainer,
-                        onBadgeColor: semantic.onWarningContainer,
-                        icon: Icons.medical_services_outlined,
-                      ),
-                      const SizedBox(height: AppSpacing.md),
-                      _BoardFeedItem(
-                        title: 'Evening traffic escort schedule published',
-                        subtitle: 'Civic Hub · Updated for tonight · 1h ago',
-                        badge: 'Advisory',
-                        badgeColor: semantic.info,
-                        badgeContainer: semantic.infoContainer,
-                        onBadgeColor: semantic.onInfoContainer,
-                        icon: Icons.campaign_outlined,
+                      ListView.separated(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: _opportunities.length,
+                        separatorBuilder: (_, _) =>
+                            const SizedBox(height: AppSpacing.md),
+                        itemBuilder: (context, index) {
+                          final opportunity = _opportunities[index];
+                          final isCompleted =
+                              _completedIds.contains(opportunity.id);
+                          return OpportunityCard(
+                            opportunity: opportunity,
+                            isCompleted: isCompleted,
+                            requestStatus: _statusFor(opportunity),
+                            participantContact: opportunity.organization,
+                            targetDate: opportunity.scheduledDate,
+                            onToggleCompleted: (checked) {
+                              setState(() {
+                                if (checked) {
+                                  _completedIds.add(opportunity.id);
+                                } else {
+                                  _completedIds.remove(opportunity.id);
+                                }
+                              });
+                            },
+                          );
+                        },
                       ),
                       const SizedBox(height: AppSpacing.xxl),
 
@@ -662,95 +741,6 @@ class _BoardMetricCard extends StatelessWidget {
                     ),
                   ),
                 ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _BoardFeedItem extends StatelessWidget {
-  const _BoardFeedItem({
-    required this.title,
-    required this.subtitle,
-    required this.badge,
-    required this.badgeColor,
-    required this.badgeContainer,
-    required this.onBadgeColor,
-    required this.icon,
-  });
-
-  final String title;
-  final String subtitle;
-  final String badge;
-  final Color badgeColor;
-  final Color badgeContainer;
-  final Color onBadgeColor;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final textTheme = theme.textTheme;
-
-    return Card(
-      child: Padding(
-        padding: AppSpacing.cardPadding,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: colors.surfaceContainer,
-                borderRadius: AppRadii.borderMd,
-              ),
-              child: Icon(icon, color: colors.primary, size: 20),
-            ),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: textTheme.titleSmall?.copyWith(
-                      color: colors.onSurface,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    subtitle,
-                    style: textTheme.bodySmall?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.sm + 2,
-                vertical: AppSpacing.xs,
-              ),
-              decoration: BoxDecoration(
-                color: badgeContainer,
-                borderRadius: AppRadii.borderPill,
-                border: Border.all(
-                  color: badgeColor.withValues(alpha: 0.28),
-                ),
-              ),
-              child: Text(
-                badge,
-                style: textTheme.labelSmall?.copyWith(
-                  color: onBadgeColor,
-                  fontWeight: FontWeight.w700,
-                ),
               ),
             ),
           ],

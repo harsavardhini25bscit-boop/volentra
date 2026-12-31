@@ -3,10 +3,13 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:rainwater_calculator/models/opportunity_model.dart';
 import 'package:rainwater_calculator/models/user_model.dart';
 import 'package:rainwater_calculator/providers/auth_provider.dart';
 import 'package:rainwater_calculator/screens/board_screen.dart';
+import 'package:rainwater_calculator/screens/post_opportunity_screen.dart';
 import 'package:rainwater_calculator/theme/app-theme.dart';
+import 'package:rainwater_calculator/widgets/opportunity_card.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -89,5 +92,63 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(logoutCount, 1);
+  });
+
+  testWidgets('displays opportunities via ListView.separated and toggles state',
+      (tester) async {
+    final auth = await createAuthenticatedProvider();
+    final samples = SampleOpportunities.all;
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AuthProvider>.value(
+        value: auth,
+        child: MaterialApp(
+          theme: AppTheme.light,
+          home: BoardScreen(now: DateTime(2026, 12, 31, 14, 30)),
+        ),
+      ),
+    );
+
+    expect(find.byType(ListView), findsOneWidget);
+    expect(find.byType(OpportunityCard), findsNWidgets(samples.length));
+    expect(find.text(samples.first.title), findsOneWidget);
+
+    final firstCheckbox = find.descendant(
+      of: find.byType(OpportunityCard).first,
+      matching: find.byType(Checkbox),
+    );
+    await tester.ensureVisible(firstCheckbox);
+    await tester.tap(firstCheckbox);
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byType(OpportunityCard).first,
+        matching: find.text('Completed'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('FAB navigates to PostOpportunityScreen', (
+    tester,
+  ) async {
+    final auth = await createAuthenticatedProvider();
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AuthProvider>.value(
+        value: auth,
+        child: MaterialApp(
+          theme: AppTheme.light,
+          home: BoardScreen(now: DateTime(2026, 12, 31, 14, 30)),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PostOpportunityScreen), findsOneWidget);
+    expect(find.text('Post Opportunity'), findsOneWidget);
   });
 }

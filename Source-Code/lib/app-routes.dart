@@ -5,16 +5,18 @@ import 'providers/auth_provider.dart';
 import 'screens/auth_gate.dart';
 import 'screens/board_screen.dart';
 import 'screens/login_screen.dart';
+import 'screens/post_opportunity_screen.dart';
 import 'screens/register_screen.dart';
 import 'screens/welcome_screen.dart';
 
 /// Centralized named route definitions and navigation helpers for Volentra's
-/// startup gate, authentication flow, and community board.
+/// startup gate, authentication flow, community board, and opportunity posting.
 abstract final class AppRoutes {
   static const String welcome = '/';
   static const String login = '/login';
   static const String register = '/register';
   static const String board = '/board';
+  static const String postOpportunity = '/opportunities/new';
 
   /// Default entry route for the Volentra app.
   static const String initialRoute = welcome;
@@ -25,6 +27,7 @@ abstract final class AppRoutes {
         login: _buildLogin,
         register: _buildRegister,
         board: _buildBoard,
+        postOpportunity: _buildPostOpportunity,
       };
 
   /// Route generator using [AuthGate] for `/` so persistent startup state is
@@ -35,6 +38,7 @@ abstract final class AppRoutes {
       login => _buildLogin,
       register => _buildRegister,
       board => _buildBoard,
+      postOpportunity => _buildPostOpportunity,
       _ => _buildWelcome,
     };
 
@@ -74,6 +78,13 @@ abstract final class AppRoutes {
       board,
       (route) => false,
     );
+  }
+
+  /// Opens [PostOpportunityScreen] and returns the created opportunity, if any.
+  static Future<T?> openPostOpportunity<T extends Object?>(
+    BuildContext context,
+  ) {
+    return Navigator.of(context).pushNamed<T>(postOpportunity);
   }
 
   /// Clears the navigation stack and returns to [welcome].
@@ -167,5 +178,9 @@ abstract final class AppRoutes {
         }
       },
     );
+  }
+
+  static Widget _buildPostOpportunity(BuildContext context) {
+    return const PostOpportunityScreen();
   }
 }
