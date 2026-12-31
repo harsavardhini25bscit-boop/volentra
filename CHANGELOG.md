@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [b24d815] - 2026-12-31 14:35:00 IST
+
+- **Progression**: `80c2e9b` --> `859b400` --> `b24d815`
+- **Old Commit Hash**: `80c2e9b`
+- **New Commit Hash**: `b24d815`
+- **Timestamp (IST)**: `2026-12-31 14:35:00 IST`
+- **Commit Message**: `feat(ui): add RegisterScreen with reusable AppTextField and AppButton`
+
+### Progression Summary
+Added reusable Material 3 `AppTextField` (`Source-Code/lib/widgets/app_text_field.dart`) with built-in accessible password visibility toggling and `AppButton` (`Source-Code/lib/widgets/app_button.dart`) supporting `primary`, `tonal`, `outlined`, and `text` variants with loading states.
+Added responsive `RegisterScreen` (`Source-Code/lib/screens/register_screen.dart`) using `AppTextField` and `AppButton` for full name, email, password (with live strength bar), confirm password matching validation, terms consent, and login navigation.
+Matched Volentra's civic-response theme (`app-theme.dart`) with a single-column mobile layout and a split brand hero panel on wide viewports (`>= 860px`).
+Verified all three files with `flutter analyze` (`No issues found!`, 0 errors/warnings/infos).
+
+### Keylogger Report
+`setup/keylogger/Windows/logs/` contains session log files (including `2026-12-31__14-19-04.log`).
+Log contents were not read because `setup/AGENTS.md` still has unresolved merge conflict markers with conflicting rules on accessing keylogger logs.
+No `.log` files were staged or committed in this checkpoint.
+
+---
+
 ## [80c2e9b] - 2026-12-31 14:32:30 IST
 
 - **Progression**: `412596b` --> `e44001e` --> `80c2e9b`
