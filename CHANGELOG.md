@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [ad81ed4] - 2026-12-31 15:10:00 IST
+
+- **Progression**: `7140ef2` --> `60d1620` --> `ad81ed4`
+- **Old Commit Hash**: `7140ef2`
+- **New Commit Hash**: `ad81ed4`
+- **Timestamp (IST)**: `2026-12-31 15:10:00 IST`
+- **Commit Message**: `feat(ui): add reusable OpportunityCard widget and tests`
+
+### Progression Summary
+Added reusable Material 3 `OpportunityCard` and `OpportunityRequestStatus` enum in `Source-Code/lib/widgets/opportunity_card.dart`.
+Displays the opportunity title, location, accessible completion `Checkbox` toggle (with strikethrough styling when completed), semantic phase badge (`Prevention`, `Readiness`, `Action`), request status pill (`Open`, `Pending`, `Approved`, `Assigned`, `Completed`), participant contact, target date, and volunteer target progress bar.
+Added widget tests in `Source-Code/test/opportunity_card_test.dart` covering all rendered metadata fields and completion toggle behavior.
+Verified with `flutter analyze` (`No issues found!`) and `flutter test --no-test-assets test/opportunity_card_test.dart` (`+2: All tests passed!`).
+
+### Keylogger Report
+`setup/keylogger/Windows/logs/` contains session log files (including `2026-12-31__14-19-04.log`).
+Log contents were not read because `setup/AGENTS.md` still has unresolved merge conflict markers with conflicting rules on accessing keylogger logs.
+No `.log` files were staged or committed in this checkpoint.
+
+---
+
 ## [7140ef2] - 2026-12-31 14:56:00 IST
 
 - **Progression**: `269a13e` --> `a45e003` --> `7140ef2`
