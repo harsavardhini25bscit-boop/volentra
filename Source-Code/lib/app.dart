@@ -1,50 +1,44 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
-import 'screens/calculator_screen.dart';
-import 'screens/dashboard_screen.dart';
-import 'screens/guide_screen.dart';
-import 'screens/history_screen.dart';
-import 'theme/app_theme.dart';
+import 'app-routes.dart';
+import 'providers/auth_provider.dart';
+import 'screens/auth_gate.dart';
+import 'theme/app-theme.dart';
 
-class RainWaterApp extends StatefulWidget {
-  const RainWaterApp({super.key});
+/// Root Volentra application widget configured with persistent startup
+/// authentication, Material 3 civic-response theming, and named routing.
+class VolentraApp extends StatelessWidget {
+  const VolentraApp({
+    super.key,
+    this.authProvider,
+  });
 
-  @override
-  State<RainWaterApp> createState() => _RainWaterAppState();
-}
-
-class _RainWaterAppState extends State<RainWaterApp> {
-  final ThemeMode _themeMode = ThemeMode.system;
-  int _selectedIndex = 0;
+  /// Optional pre-created [AuthProvider] useful for tests or custom wiring.
+  final AuthProvider? authProvider;
 
   @override
   Widget build(BuildContext context) {
-    final destinations = <Widget>[
-      DashboardScreen(onCalculate: () => setState(() => _selectedIndex = 1)),
-      const CalculatorScreen(),
-      const HistoryScreen(),
-      const GuideScreen(),
-    ];
-
-    return MaterialApp(
-      title: 'RainWater Calculator',
+    final materialApp = MaterialApp(
+      title: 'Volentra',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
-      themeMode: _themeMode,
-      home: Scaffold(
-        body: IndexedStack(index: _selectedIndex, children: destinations),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: _selectedIndex,
-          onDestinationSelected: (index) => setState(() => _selectedIndex = index),
-          destinations: const [
-            NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
-            NavigationDestination(icon: Icon(Icons.calculate_outlined), selectedIcon: Icon(Icons.calculate), label: 'Calculate'),
-            NavigationDestination(icon: Icon(Icons.history_outlined), selectedIcon: Icon(Icons.history), label: 'History'),
-            NavigationDestination(icon: Icon(Icons.menu_book_outlined), selectedIcon: Icon(Icons.menu_book), label: 'Guide'),
-          ],
-        ),
-      ),
+      themeMode: ThemeMode.system,
+      home: const AuthGate(),
+      onGenerateRoute: AppRoutes.onGenerateRoute,
+    );
+
+    if (authProvider != null) {
+      return ChangeNotifierProvider<AuthProvider>.value(
+        value: authProvider!,
+        child: materialApp,
+      );
+    }
+
+    return ChangeNotifierProvider<AuthProvider>(
+      create: (_) => AuthProvider()..initialize(),
+      child: materialApp,
     );
   }
 }
