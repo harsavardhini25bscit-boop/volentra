@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [3e78394] - 2026-12-31 15:40:00 IST
+
+- **Progression**: `25458af` --> `d8a5407` --> `3e78394`
+- **Old Commit Hash**: `25458af`
+- **New Commit Hash**: `3e78394`
+- **Timestamp (IST)**: `2026-12-31 15:40:00 IST`
+- **Commit Message**: `feat(ui): implement toggleComplete with green check, opacity, and Open/Closed status`
+
+### Progression Summary
+Implemented `toggleComplete` in `OpportunitiesProvider` (`Source-Code/lib/providers/opportunities_provider.dart`), automatically toggling request status between `Closed` (completed) and `Open` (reopened) and persisting changes per user.
+Added `OpportunityRequestStatus.closed` and upgraded `OpportunityCard` (`opportunity_card.dart`) with a green check icon (`Icons.check_circle_rounded`), strikethrough title styling, and smooth reduced opacity (`AnimatedOpacity` at `0.62` when completed).
+Wired `BoardScreen` to `toggleComplete` and updated `opportunity_card_test.dart`, `opportunities_provider_test.dart`, and `board_screen_test.dart` to verify icon color, strikethrough, opacity, and automatic `Open`/`Closed` status updates.
+Verified with `flutter analyze` (`No issues found!`) and `flutter test --no-test-assets` (`+38: All tests passed!`).
+
+### Keylogger Report
+`setup/keylogger/Windows/logs/` contains session log files (including `2026-12-31__14-19-04.log`).
+Log contents were not read because `setup/AGENTS.md` still has unresolved merge conflict markers with conflicting rules on accessing keylogger logs.
+No `.log` files were staged or committed in this checkpoint.
+
+---
+
 ## [25458af] - 2026-12-31 15:36:00 IST
 
 - **Progression**: `d0e2c19` --> `2e4d1dc` --> `25458af`
