@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [80373ad] - 2026-12-31 14:23:30 IST
+
+- **Progression**: `9942621` --> `80373ad`
+- **Old Commit Hash**: `9942621`
+- **New Commit Hash**: `80373ad`
+- **Timestamp (IST)**: `2026-12-31 14:23:30 IST`
+- **Commit Message**: `feat(theme): add Material 3 Volentra civic-response theme`
+
+### Progression Summary
+Added `Source-Code/lib/theme/app-theme.dart` with a complete Material 3 light and dark `AppTheme` for Volentra using `package:material_ui/material_ui.dart`.
+Defined civic-response color tokens (`AppColors`), semantic status roles (`VolentraSemanticColors`: success, warning, info, critical), 4dp spacing (`AppSpacing`), rounded corner presets (`AppRadii`), and the full Material 3 typography scale (`AppTypography`).
+Configured consistent component themes across buttons, inputs, cards, navigation bar/rail, chips, dialogs, bottom sheets, snackbars, search bar, tabs, badges, and form controls.
+Verified with `flutter analyze lib/theme/app-theme.dart` (0 errors, 0 warnings, 1 `file_names` info lint); left existing `Source-Code/lib/theme/app_theme.dart` and `app.dart` untouched.
+
+### Keylogger Report
+`setup/keylogger/Windows/logs/` contains session log files, with `2026-12-31__14-19-04.log` as the newest log present (alongside `2026-12-31__11-54-45.log` and `2026-12-31__13-21-28.log`).
+Log contents were not read because `setup/AGENTS.md` currently has unresolved merge conflict markers with conflicting rules on accessing keylogger logs.
+No `.log` files were staged or committed in this checkpoint.
+
+---
+
 ## [a2b4a70] - 2026-12-10 23:51:22 IST
 
 - **Progression**: `a46535e` --> `57bde24` --> `a2b4a70`
