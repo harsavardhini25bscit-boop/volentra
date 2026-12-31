@@ -1,19 +1,120 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../models/user_model.dart';
 import '../providers/auth_provider.dart';
 import '../theme/app-theme.dart';
 
-/// Authenticated Volentra community response board shown after login or
-/// automatic persistent session restoration.
+/// Authenticated Volentra community response board with personalised
+/// time-of-day greeting, current date, live user/session data, dispatch
+/// summary, and a confirmed logout flow.
 class BoardScreen extends StatelessWidget {
   const BoardScreen({
     super.key,
     this.onLogout,
+    this.now,
   });
 
-  /// Optional override invoked when the user taps **Log out**.
+  /// Invoked after the user confirms logout in the confirmation dialog.
   final VoidCallback? onLogout;
+
+  /// Optional clock override for deterministic display/testing.
+  final DateTime? now;
+
+  String _greetingFor(DateTime dateTime) {
+    final hour = dateTime.hour;
+    if (hour < 12) return 'Good morning';
+    if (hour < 17) return 'Good afternoon';
+    return 'Good evening';
+  }
+
+  String _formatDate(DateTime dateTime) {
+    const weekdays = <String>[
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday',
+    ];
+    const months = <String>[
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December',
+    ];
+    final weekday = weekdays[dateTime.weekday - 1];
+    final month = months[dateTime.month - 1];
+    return '$weekday, ${dateTime.day} $month ${dateTime.year}';
+  }
+
+  String _formatShortDate(DateTime dateTime) {
+    const months = <String>[
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    final local = dateTime.toLocal();
+    return '${local.day} ${months[local.month - 1]} ${local.year}';
+  }
+
+  Future<void> _confirmLogout(BuildContext context) async {
+    final colors = Theme.of(context).colorScheme;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        icon: Icon(
+          Icons.logout_rounded,
+          color: colors.error,
+          size: 28,
+        ),
+        title: const Text('Log out of Volentra?'),
+        content: const Text(
+          'You will be signed out of this session. Your registered account '
+          'remains saved locally so you can log back in anytime.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: colors.error,
+              foregroundColor: colors.onError,
+            ),
+            child: const Text('Log out'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !context.mounted) return;
+    if (onLogout != null) {
+      onLogout!();
+      return;
+    }
+    await context.read<AuthProvider>().logout();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -22,11 +123,14 @@ class BoardScreen extends StatelessWidget {
     final textTheme = theme.textTheme;
     final semantic = VolentraSemanticColors.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final user = context.watch<AuthProvider>().currentUser;
+    final auth = context.watch<AuthProvider>();
+    final user = auth.currentUser;
 
+    final currentDate = now ?? DateTime.now();
+    final formattedDate = _formatDate(currentDate);
     final displayName = user?.name ?? 'Responder';
-    final displayEmail = user?.email ?? '';
-    final roleLabel = (user?.role ?? 'volunteer').toUpperCase();
+    final firstName = displayName.trim().split(RegExp(r'\s+')).first;
+    final greeting = '${_greetingFor(currentDate)}, $firstName';
 
     return Scaffold(
       appBar: AppBar(
@@ -55,7 +159,7 @@ class BoardScreen extends StatelessWidget {
         ),
         actions: [
           IconButton(
-            onPressed: onLogout ?? () => context.read<AuthProvider>().logout(),
+            onPressed: () => _confirmLogout(context),
             tooltip: 'Log out',
             icon: const Icon(Icons.logout_rounded),
           ),
@@ -76,79 +180,17 @@ class BoardScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // Signed-in responder greeting banner
-                      Container(
-                        padding: const EdgeInsets.all(AppSpacing.xl),
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: isDark
-                                ? [
-                                    const Color(0xFF133A52),
-                                    const Color(0xFF0A4F4A),
-                                  ]
-                                : [colors.primary, colors.secondary],
-                          ),
-                          borderRadius: AppRadii.borderXl,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpacing.sm + 2,
-                                vertical: AppSpacing.xs,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.18),
-                                borderRadius: AppRadii.borderPill,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.verified_user_rounded,
-                                    size: 14,
-                                    color: semantic.successContainer,
-                                  ),
-                                  const SizedBox(width: AppSpacing.xs + 2),
-                                  Text(
-                                    roleLabel,
-                                    style: textTheme.labelSmall?.copyWith(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: AppSpacing.md),
-                            Text(
-                              'Welcome back, $displayName',
-                              style: textTheme.headlineMedium?.copyWith(
-                                color: Colors.white,
-                              ),
-                            ),
-                            if (displayEmail.isNotEmpty) ...[
-                              const SizedBox(height: AppSpacing.xs),
-                              Text(
-                                displayEmail,
-                                style: textTheme.bodyMedium?.copyWith(
-                                  color: Colors.white.withValues(alpha: 0.85),
-                                ),
-                              ),
-                            ],
-                            const SizedBox(height: AppSpacing.lg),
-                            Text(
-                              'Your local civic response board is synced and '
-                              'ready for active dispatch coordination.',
-                              style: textTheme.bodyMedium?.copyWith(
-                                color: Colors.white.withValues(alpha: 0.9),
-                              ),
-                            ),
-                          ],
-                        ),
+                      // Personalised greeting + current date banner
+                      _GreetingBanner(
+                        greeting: greeting,
+                        displayName: displayName,
+                        email: user?.email ?? '',
+                        roleLabel: (user?.role ?? 'volunteer').toUpperCase(),
+                        formattedDate: formattedDate,
+                        colors: colors,
+                        textTheme: textTheme,
+                        semantic: semantic,
+                        isDark: isDark,
                       ),
                       const SizedBox(height: AppSpacing.xl),
 
@@ -225,6 +267,27 @@ class BoardScreen extends StatelessWidget {
                         ),
                       const SizedBox(height: AppSpacing.xxl),
 
+                      // Current account & session data card
+                      Text(
+                        'Current Account Data',
+                        style: textTheme.titleLarge?.copyWith(
+                          color: colors.onSurface,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      _CurrentDataCard(
+                        user: user,
+                        currentDate: formattedDate,
+                        memberSince: user != null
+                            ? _formatShortDate(user.createdAt)
+                            : '—',
+                        registeredCount: auth.registeredUsers.length,
+                        colors: colors,
+                        textTheme: textTheme,
+                        semantic: semantic,
+                      ),
+                      const SizedBox(height: AppSpacing.xxl),
+
                       Text(
                         'Community Dispatch Board',
                         style: textTheme.titleLarge?.copyWith(
@@ -261,6 +324,20 @@ class BoardScreen extends StatelessWidget {
                         onBadgeColor: semantic.onInfoContainer,
                         icon: Icons.campaign_outlined,
                       ),
+                      const SizedBox(height: AppSpacing.xxl),
+
+                      // Explicit bottom logout action
+                      OutlinedButton.icon(
+                        onPressed: () => _confirmLogout(context),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: colors.error,
+                          side: BorderSide(
+                            color: colors.error.withValues(alpha: 0.6),
+                          ),
+                        ),
+                        icon: const Icon(Icons.logout_rounded),
+                        label: const Text('Log out'),
+                      ),
                     ],
                   ),
                 ),
@@ -269,6 +346,265 @@ class BoardScreen extends StatelessWidget {
           },
         ),
       ),
+    );
+  }
+}
+
+class _GreetingBanner extends StatelessWidget {
+  const _GreetingBanner({
+    required this.greeting,
+    required this.displayName,
+    required this.email,
+    required this.roleLabel,
+    required this.formattedDate,
+    required this.colors,
+    required this.textTheme,
+    required this.semantic,
+    required this.isDark,
+  });
+
+  final String greeting;
+  final String displayName;
+  final String email;
+  final String roleLabel;
+  final String formattedDate;
+  final ColorScheme colors;
+  final TextTheme textTheme;
+  final VolentraSemanticColors semantic;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.xl),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: isDark
+              ? [const Color(0xFF133A52), const Color(0xFF0A4F4A)]
+              : [colors.primary, colors.secondary],
+        ),
+        borderRadius: AppRadii.borderXl,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm + 2,
+                  vertical: AppSpacing.xs,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.18),
+                  borderRadius: AppRadii.borderPill,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.verified_user_rounded,
+                      size: 14,
+                      color: semantic.successContainer,
+                    ),
+                    const SizedBox(width: AppSpacing.xs + 2),
+                    Text(
+                      roleLabel,
+                      style: textTheme.labelSmall?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm + 2,
+                  vertical: AppSpacing.xs,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.14),
+                  borderRadius: AppRadii.borderPill,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.calendar_today_rounded,
+                      size: 13,
+                      color: Colors.white,
+                    ),
+                    const SizedBox(width: AppSpacing.xs + 2),
+                    Text(
+                      formattedDate,
+                      style: textTheme.labelSmall?.copyWith(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            greeting,
+            style: textTheme.headlineMedium?.copyWith(
+              color: Colors.white,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            email.isNotEmpty ? '$displayName · $email' : displayName,
+            style: textTheme.bodyMedium?.copyWith(
+              color: Colors.white.withValues(alpha: 0.88),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            'Your local civic response board is synced and ready for active '
+            'dispatch coordination.',
+            style: textTheme.bodyMedium?.copyWith(
+              color: Colors.white.withValues(alpha: 0.9),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CurrentDataCard extends StatelessWidget {
+  const _CurrentDataCard({
+    required this.user,
+    required this.currentDate,
+    required this.memberSince,
+    required this.registeredCount,
+    required this.colors,
+    required this.textTheme,
+    required this.semantic,
+  });
+
+  final UserModel? user;
+  final String currentDate;
+  final String memberSince;
+  final int registeredCount;
+  final ColorScheme colors;
+  final TextTheme textTheme;
+  final VolentraSemanticColors semantic;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: AppSpacing.cardPadding,
+        child: Column(
+          children: [
+            _DataRow(
+              icon: Icons.person_outline_rounded,
+              label: 'Full name',
+              value: user?.name ?? 'Guest Responder',
+              colors: colors,
+              textTheme: textTheme,
+            ),
+            const Divider(height: AppSpacing.xl),
+            _DataRow(
+              icon: Icons.mail_outline_rounded,
+              label: 'Email',
+              value: user?.email ?? '—',
+              colors: colors,
+              textTheme: textTheme,
+            ),
+            const Divider(height: AppSpacing.xl),
+            _DataRow(
+              icon: Icons.calendar_month_outlined,
+              label: 'Current date',
+              value: currentDate,
+              colors: colors,
+              textTheme: textTheme,
+            ),
+            const Divider(height: AppSpacing.xl),
+            _DataRow(
+              icon: Icons.badge_outlined,
+              label: 'Role',
+              value: user?.role ?? 'volunteer',
+              colors: colors,
+              textTheme: textTheme,
+            ),
+            const Divider(height: AppSpacing.xl),
+            _DataRow(
+              icon: Icons.history_rounded,
+              label: 'Member since',
+              value: memberSince,
+              colors: colors,
+              textTheme: textTheme,
+            ),
+            const Divider(height: AppSpacing.xl),
+            _DataRow(
+              icon: Icons.storage_rounded,
+              label: 'Local accounts stored',
+              value: '$registeredCount',
+              colors: colors,
+              textTheme: textTheme,
+              valueColor: semantic.success,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DataRow extends StatelessWidget {
+  const _DataRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.colors,
+    required this.textTheme,
+    this.valueColor,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+  final ColorScheme colors;
+  final TextTheme textTheme;
+  final Color? valueColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(icon, size: 18, color: colors.onSurfaceVariant),
+        const SizedBox(width: AppSpacing.sm + 2),
+        Expanded(
+          child: Text(
+            label,
+            style: textTheme.bodyMedium?.copyWith(
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            style: textTheme.bodyMedium?.copyWith(
+              color: valueColor ?? colors.onSurface,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

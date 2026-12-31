@@ -56,7 +56,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Volentra Board'), findsOneWidget);
-    expect(find.text('Welcome back, Asha Verma'), findsOneWidget);
+    expect(find.textContaining(', Asha'), findsOneWidget);
+    expect(find.text('Current Account Data'), findsOneWidget);
     expect(find.text('asha@volentra.org'), findsOneWidget);
   });
 }
