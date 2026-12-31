@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [80c2e9b] - 2026-12-31 14:32:30 IST
+
+- **Progression**: `412596b` --> `e44001e` --> `80c2e9b`
+- **Old Commit Hash**: `412596b`
+- **New Commit Hash**: `80c2e9b`
+- **Timestamp (IST)**: `2026-12-31 14:32:30 IST`
+- **Commit Message**: `feat(ui): add responsive Volentra login screen`
+
+### Progression Summary
+Added `Source-Code/lib/screens/login_screen.dart` implementing a responsive Material 3 `LoginScreen` styled with Volentra's civic-response theme (`app-theme.dart`).
+Used a single-column scrollable layout on compact viewports and a split two-column layout (brand panel + centered login card) on viewports `>= 860px` wide.
+Included email and password fields with validation, `AutofillGroup` support, keyboard focus progression, a password visibility toggle with tooltips, `Keep me signed in` and `Forgot password?` controls, loading state, and **Register** navigation.
+Verified with `flutter analyze lib/screens/login_screen.dart` (`No issues found!`, 0 errors/warnings/infos).
+
+### Keylogger Report
+`setup/keylogger/Windows/logs/` contains session log files (including `2026-12-31__14-19-04.log`).
+Log contents were not read because `setup/AGENTS.md` still has unresolved merge conflict markers with conflicting rules on accessing keylogger logs.
+No `.log` files were staged or committed in this checkpoint.
+
+---
+
 ## [412596b] - 2026-12-31 14:30:00 IST
 
 - **Progression**: `80373ad` --> `ccb1645` --> `bf5fedb` --> `412596b`
