@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [269a13e] - 2026-12-31 14:52:00 IST
+
+- **Progression**: `e0cf5ba` --> `f7fa866` --> `269a13e`
+- **Old Commit Hash**: `e0cf5ba`
+- **New Commit Hash**: `269a13e`
+- **Timestamp (IST)**: `2026-12-31 14:52:00 IST`
+- **Commit Message**: `feat(ui): enhance BoardScreen with greeting, date, account data, and logout dialog`
+
+### Progression Summary
+Upgraded `BoardScreen` (`Source-Code/lib/screens/board_screen.dart`) with a personalised time-of-day greeting (`Good morning/afternoon/evening, <firstName>`), formatted current date badge, and optional `now` clock override.
+Added a `Current Account Data` card showing live `AuthProvider` details (full name, email, current date, role, member-since date, and local account count) alongside the civic metrics and dispatch feed.
+Added a Material 3 logout confirmation `AlertDialog` triggered from both the `AppBar` icon button and an explicit bottom **Log out** button, ensuring logout only runs after confirmation.
+Added widget tests in `Source-Code/test/board_screen_test.dart` and updated `Source-Code/test/widget_test.dart`; verified with `flutter analyze` (0 errors, 0 warnings) and `flutter test --no-test-assets` (`+20: All tests passed!`).
+
+### Keylogger Report
+`setup/keylogger/Windows/logs/` contains session log files (including `2026-12-31__14-19-04.log`).
+Log contents were not read because `setup/AGENTS.md` still has unresolved merge conflict markers with conflicting rules on accessing keylogger logs.
+No `.log` files were staged or committed in this checkpoint.
+
+---
+
 ## [e0cf5ba] - 2026-12-31 14:49:00 IST
 
 - **Progression**: `24b1875` --> `df6cc5b` --> `e0cf5ba`
