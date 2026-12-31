@@ -39,45 +39,64 @@ void main() {
     },
   );
 
-  testWidgets('toggles completion checkbox and applies completed styling', (
-    tester,
-  ) async {
-    final opportunity = SampleOpportunities.all.first;
-    bool? toggledValue;
+  testWidgets(
+    'toggles green check icon, strikethrough, opacity, and Open/Closed status',
+    (tester) async {
+      final opportunity = SampleOpportunities.all.first;
+      bool? toggledValue;
 
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.light,
-        home: Scaffold(
-          body: OpportunityCard(
-            opportunity: opportunity,
-            isCompleted: false,
-            onToggleCompleted: (value) => toggledValue = value,
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: Scaffold(
+            body: OpportunityCard(
+              opportunity: opportunity,
+              isCompleted: false,
+              onToggleCompleted: (value) => toggledValue = value,
+            ),
           ),
         ),
-      ),
-    );
+      );
 
-    expect(find.text('Open'), findsOneWidget);
-    await tester.tap(find.byType(Checkbox));
-    await tester.pump();
-    expect(toggledValue, isTrue);
+      expect(find.text('Open'), findsOneWidget);
+      expect(find.byIcon(Icons.radio_button_unchecked_rounded), findsOneWidget);
+      expect(
+        tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity,
+        1.0,
+      );
 
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.light,
-        home: Scaffold(
-          body: OpportunityCard(
-            opportunity: opportunity,
-            isCompleted: true,
-            onToggleCompleted: (value) => toggledValue = value,
+      await tester.tap(find.byIcon(Icons.radio_button_unchecked_rounded));
+      await tester.pump();
+      expect(toggledValue, isTrue);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: Scaffold(
+            body: OpportunityCard(
+              opportunity: opportunity,
+              isCompleted: true,
+              onToggleCompleted: (value) => toggledValue = value,
+            ),
           ),
         ),
-      ),
-    );
+      );
 
-    expect(find.text('Completed'), findsOneWidget);
-    final titleText = tester.widget<Text>(find.text(opportunity.title));
-    expect(titleText.style?.decoration, TextDecoration.lineThrough);
-  });
+      expect(find.text('Closed'), findsOneWidget);
+      final checkIcon = tester.widget<Icon>(
+        find.byIcon(Icons.check_circle_rounded),
+      );
+      expect(checkIcon.color, VolentraSemanticColors.light.success);
+      final titleText = tester.widget<Text>(find.text(opportunity.title));
+      expect(titleText.style?.decoration, TextDecoration.lineThrough);
+      expect(
+        tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity,
+        lessThan(1.0),
+      );
+
+      await tester.tap(find.byIcon(Icons.check_circle_rounded));
+      await tester.pump();
+      expect(toggledValue, isFalse);
+    },
+  );
 }

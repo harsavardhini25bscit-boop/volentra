@@ -81,7 +81,7 @@ class OpportunitiesProvider extends ChangeNotifier {
 
   OpportunityRequestStatus statusFor(Opportunity opportunity) {
     if (_completedIds.contains(opportunity.id)) {
-      return OpportunityRequestStatus.completed;
+      return OpportunityRequestStatus.closed;
     }
     final override = _statusOverrides[opportunity.id];
     if (override != null) return override;
@@ -248,25 +248,40 @@ class OpportunitiesProvider extends ChangeNotifier {
     _opportunities.insert(0, created);
     _contactOverrides[id] = trimmedContact;
     _statusOverrides[id] = requestStatus;
-    if (requestStatus == OpportunityRequestStatus.completed) {
+    if (requestStatus == OpportunityRequestStatus.completed ||
+        requestStatus == OpportunityRequestStatus.closed) {
       _completedIds.add(id);
+      _statusOverrides[id] = OpportunityRequestStatus.closed;
     }
     unawaited(saveForCurrentUser());
     _safeNotify();
     return created;
   }
 
-  /// Updates the completion state of an opportunity by ID and persists changes
-  /// for the active user.
-  void toggleCompleted(String opportunityId, bool completed) {
-    final changed = completed
+  /// Toggles an opportunity's completion state and automatically updates its
+  /// request status between [OpportunityRequestStatus.closed] (completed) and
+  /// [OpportunityRequestStatus.open] (reopened), persisting for the active user.
+  void toggleComplete(String opportunityId, [bool? completed]) {
+    final targetCompleted = completed ?? !_completedIds.contains(opportunityId);
+    final previousStatus = _statusOverrides[opportunityId];
+    final nextStatus = targetCompleted
+        ? OpportunityRequestStatus.closed
+        : OpportunityRequestStatus.open;
+
+    final completionChanged = targetCompleted
         ? _completedIds.add(opportunityId)
         : _completedIds.remove(opportunityId);
-    if (changed) {
+    _statusOverrides[opportunityId] = nextStatus;
+
+    if (completionChanged || previousStatus != nextStatus) {
       unawaited(saveForCurrentUser());
       _safeNotify();
     }
   }
+
+  /// Backwards-compatible alias for [toggleComplete].
+  void toggleCompleted(String opportunityId, bool completed) =>
+      toggleComplete(opportunityId, completed);
 
   /// Clears the most recent validation error message.
   void clearError() {

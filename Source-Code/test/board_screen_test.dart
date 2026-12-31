@@ -110,18 +110,41 @@ void main() {
     expect(find.byType(OpportunityCard), findsNWidgets(samples.length));
     expect(find.text(samples.first.title), findsOneWidget);
 
-    final firstCheckbox = find.descendant(
+    final firstToggle = find.descendant(
       of: find.byType(OpportunityCard).first,
-      matching: find.byType(Checkbox),
+      matching: find.byIcon(Icons.radio_button_unchecked_rounded),
     );
-    await tester.ensureVisible(firstCheckbox);
-    await tester.tap(firstCheckbox);
+    await tester.ensureVisible(firstToggle);
+    await tester.tap(firstToggle);
     await tester.pumpAndSettle();
 
     expect(
       find.descendant(
         of: find.byType(OpportunityCard).first,
-        matching: find.text('Completed'),
+        matching: find.text('Closed'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(OpportunityCard).first,
+        matching: find.byIcon(Icons.check_circle_rounded),
+      ),
+      findsOneWidget,
+    );
+
+    // Toggle back to Open
+    await tester.tap(
+      find.descendant(
+        of: find.byType(OpportunityCard).first,
+        matching: find.byIcon(Icons.check_circle_rounded),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(OpportunityCard).first,
+        matching: find.text('Open'),
       ),
       findsOneWidget,
     );

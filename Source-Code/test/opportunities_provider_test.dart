@@ -74,20 +74,21 @@ void main() {
     expect(notifyCount, greaterThanOrEqualTo(4));
   });
 
-  test('toggleCompleted updates status and notifies listeners', () {
+  test('toggleComplete updates status between Closed and Open and notifies', () {
     final provider = OpportunitiesProvider();
     final target = provider.opportunities.first;
     var notified = false;
     provider.addListener(() => notified = true);
 
-    provider.toggleCompleted(target.id, true);
+    provider.toggleComplete(target.id);
     expect(notified, isTrue);
     expect(provider.isCompleted(target.id), isTrue);
-    expect(provider.statusFor(target), OpportunityRequestStatus.completed);
+    expect(provider.statusFor(target), OpportunityRequestStatus.closed);
     expect(provider.completedCount, 1);
 
-    provider.toggleCompleted(target.id, false);
+    provider.toggleComplete(target.id);
     expect(provider.isCompleted(target.id), isFalse);
+    expect(provider.statusFor(target), OpportunityRequestStatus.open);
     expect(provider.completedCount, 0);
   });
 

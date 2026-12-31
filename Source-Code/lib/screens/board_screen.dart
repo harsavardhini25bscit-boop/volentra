@@ -388,7 +388,7 @@ class BoardScreen extends StatelessWidget {
                                 opportunitiesProvider.contactFor(opportunity),
                             targetDate: opportunity.scheduledDate,
                             onToggleCompleted: (checked) {
-                              opportunitiesProvider.toggleCompleted(
+                              opportunitiesProvider.toggleComplete(
                                 opportunity.id,
                                 checked,
                               );

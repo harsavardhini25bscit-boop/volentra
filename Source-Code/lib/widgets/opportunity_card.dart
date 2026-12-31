@@ -9,7 +9,8 @@ enum OpportunityRequestStatus {
   pending('Pending'),
   approved('Approved'),
   assigned('Assigned'),
-  completed('Completed');
+  completed('Completed'),
+  closed('Closed');
 
   const OpportunityRequestStatus(this.label);
 
@@ -41,7 +42,7 @@ class OpportunityCard extends StatelessWidget {
   final ValueChanged<bool>? onToggleCompleted;
 
   /// Explicit request status override. Defaults to
-  /// [OpportunityRequestStatus.completed] when [isCompleted] is `true`,
+  /// [OpportunityRequestStatus.closed] when [isCompleted] is `true`,
   /// otherwise [OpportunityRequestStatus.open].
   final OpportunityRequestStatus? requestStatus;
 
@@ -83,7 +84,7 @@ class OpportunityCard extends StatelessWidget {
 
     final effectiveStatus = requestStatus ??
         (isCompleted
-            ? OpportunityRequestStatus.completed
+            ? OpportunityRequestStatus.closed
             : OpportunityRequestStatus.open);
     final effectiveContact =
         (participantContact != null && participantContact!.trim().isNotEmpty)
@@ -131,7 +132,8 @@ class OpportunityCard extends StatelessWidget {
           semantic.infoContainer,
           semantic.onInfoContainer,
         ),
-      OpportunityRequestStatus.completed => (
+      OpportunityRequestStatus.completed ||
+      OpportunityRequestStatus.closed => (
           semantic.success,
           semantic.successContainer,
           semantic.onSuccessContainer,
@@ -144,166 +146,179 @@ class OpportunityCard extends StatelessWidget {
             .clamp(0.0, 1.0);
 
     return Card(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: AppRadii.borderLg,
-        child: Padding(
-          padding: AppSpacing.cardPadding,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Badges row: phase badge + request status badge
-              Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.xs,
-                children: [
-                  _StatusPill(
-                    icon: phaseIcon,
-                    label: opportunity.phase.label,
-                    borderColor: phaseColor.withValues(alpha: 0.30),
-                    backgroundColor: phaseContainer,
-                    foregroundColor: onPhaseColor,
-                    iconColor: phaseColor,
-                  ),
-                  _StatusPill(
-                    label: effectiveStatus.label,
-                    borderColor: statusColor.withValues(alpha: 0.30),
-                    backgroundColor: statusContainer,
-                    foregroundColor: onStatusColor,
-                    dotColor: statusColor,
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.sm + 2),
+      child: AnimatedOpacity(
+        opacity: isCompleted ? 0.62 : 1.0,
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOut,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: AppRadii.borderLg,
+          child: Padding(
+            padding: AppSpacing.cardPadding,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Badges row: phase badge + request status badge
+                Wrap(
+                  spacing: AppSpacing.sm,
+                  runSpacing: AppSpacing.xs,
+                  children: [
+                    _StatusPill(
+                      icon: phaseIcon,
+                      label: opportunity.phase.label,
+                      borderColor: phaseColor.withValues(alpha: 0.30),
+                      backgroundColor: phaseContainer,
+                      foregroundColor: onPhaseColor,
+                      iconColor: phaseColor,
+                    ),
+                    _StatusPill(
+                      label: effectiveStatus.label,
+                      borderColor: statusColor.withValues(alpha: 0.30),
+                      backgroundColor: statusContainer,
+                      foregroundColor: onStatusColor,
+                      dotColor: statusColor,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.sm + 2),
 
-              // Title + completion toggle row
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: AppSpacing.xs),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            opportunity.title,
-                            style: textTheme.titleMedium?.copyWith(
-                              color: isCompleted
-                                  ? colors.onSurfaceVariant
-                                  : colors.onSurface,
-                              decoration: isCompleted
-                                  ? TextDecoration.lineThrough
-                                  : TextDecoration.none,
+                // Title + green check completion toggle row
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.xs),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              opportunity.title,
+                              style: textTheme.titleMedium?.copyWith(
+                                color: isCompleted
+                                    ? colors.onSurfaceVariant
+                                    : colors.onSurface,
+                                decoration: isCompleted
+                                    ? TextDecoration.lineThrough
+                                    : TextDecoration.none,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: AppSpacing.xs),
-                          Text(
-                            opportunity.location,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: textTheme.bodySmall?.copyWith(
-                              color: colors.onSurfaceVariant,
+                            const SizedBox(height: AppSpacing.xs),
+                            Text(
+                              opportunity.location,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.bodySmall?.copyWith(
+                                color: colors.onSurfaceVariant,
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.xs),
-                  Semantics(
-                    label: isCompleted
-                        ? 'Mark ${opportunity.title} incomplete'
-                        : 'Mark ${opportunity.title} complete',
-                    toggled: isCompleted,
-                    child: Tooltip(
-                      message: isCompleted ? 'Mark incomplete' : 'Mark complete',
-                      child: Checkbox(
-                        value: isCompleted,
-                        onChanged: onToggleCompleted == null
-                            ? null
-                            : (checked) => onToggleCompleted!(checked ?? false),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.md),
-
-              const Divider(height: 1),
-              const SizedBox(height: AppSpacing.md),
-
-              // Participant contact + target date metadata
-              Row(
-                children: [
-                  Expanded(
-                    child: _MetaItem(
-                      icon: Icons.contact_phone_outlined,
-                      label: 'Contact',
-                      value: effectiveContact,
-                      colors: colors,
-                      textTheme: textTheme,
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: _MetaItem(
-                      icon: Icons.event_outlined,
-                      label: 'Target date',
-                      value: _formatDate(effectiveTargetDate),
-                      colors: colors,
-                      textTheme: textTheme,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.md),
-
-              // Volunteer target progress
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.groups_outlined,
-                        size: 16,
-                        color: colors.onSurfaceVariant,
-                      ),
-                      const SizedBox(width: AppSpacing.xs + 2),
-                      Text(
-                        '${opportunity.volunteersJoined}/${opportunity.volunteersNeeded} volunteers',
-                        style: textTheme.labelMedium?.copyWith(
-                          color: colors.onSurface,
+                          ],
                         ),
                       ),
-                    ],
-                  ),
-                  Text(
-                    opportunity.isFull
-                        ? 'Target reached'
-                        : '${opportunity.spotsRemaining} spots left',
-                    style: textTheme.labelSmall?.copyWith(
-                      color: opportunity.isFull
-                          ? semantic.success
-                          : colors.onSurfaceVariant,
-                      fontWeight: FontWeight.w700,
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.xs + 2),
-              ClipRRect(
-                borderRadius: AppRadii.borderPill,
-                child: LinearProgressIndicator(
-                  value: fillRatio,
-                  minHeight: 6,
-                  color: isCompleted ? semantic.success : phaseColor,
-                  backgroundColor: colors.surfaceContainerHighest,
+                    const SizedBox(width: AppSpacing.xs),
+                    Semantics(
+                      button: true,
+                      label: isCompleted
+                          ? 'Mark ${opportunity.title} incomplete'
+                          : 'Mark ${opportunity.title} complete',
+                      toggled: isCompleted,
+                      child: IconButton(
+                        onPressed: onToggleCompleted == null
+                            ? null
+                            : () => onToggleCompleted!(!isCompleted),
+                        tooltip:
+                            isCompleted ? 'Mark incomplete' : 'Mark complete',
+                        icon: Icon(
+                          isCompleted
+                              ? Icons.check_circle_rounded
+                              : Icons.radio_button_unchecked_rounded,
+                          size: 26,
+                          color: isCompleted
+                              ? semantic.success
+                              : colors.outline,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ],
+                const SizedBox(height: AppSpacing.md),
+
+                const Divider(height: 1),
+                const SizedBox(height: AppSpacing.md),
+
+                // Participant contact + target date metadata
+                Row(
+                  children: [
+                    Expanded(
+                      child: _MetaItem(
+                        icon: Icons.contact_phone_outlined,
+                        label: 'Contact',
+                        value: effectiveContact,
+                        colors: colors,
+                        textTheme: textTheme,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: _MetaItem(
+                        icon: Icons.event_outlined,
+                        label: 'Target date',
+                        value: _formatDate(effectiveTargetDate),
+                        colors: colors,
+                        textTheme: textTheme,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.md),
+
+                // Volunteer target progress
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.groups_outlined,
+                          size: 16,
+                          color: colors.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: AppSpacing.xs + 2),
+                        Text(
+                          '${opportunity.volunteersJoined}/${opportunity.volunteersNeeded} volunteers',
+                          style: textTheme.labelMedium?.copyWith(
+                            color: colors.onSurface,
+                          ),
+                        ),
+                      ],
+                    ),
+                    Text(
+                      opportunity.isFull
+                          ? 'Target reached'
+                          : '${opportunity.spotsRemaining} spots left',
+                      style: textTheme.labelSmall?.copyWith(
+                        color: opportunity.isFull
+                            ? semantic.success
+                            : colors.onSurfaceVariant,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.xs + 2),
+                ClipRRect(
+                  borderRadius: AppRadii.borderPill,
+                  child: LinearProgressIndicator(
+                    value: fillRatio,
+                    minHeight: 6,
+                    color: isCompleted ? semantic.success : phaseColor,
+                    backgroundColor: colors.surfaceContainerHighest,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
