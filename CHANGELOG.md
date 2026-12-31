@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [e0cf5ba] - 2026-12-31 14:49:00 IST
+
+- **Progression**: `24b1875` --> `df6cc5b` --> `e0cf5ba`
+- **Old Commit Hash**: `24b1875`
+- **New Commit Hash**: `e0cf5ba`
+- **Timestamp (IST)**: `2026-12-31 14:49:00 IST`
+- **Commit Message**: `feat(auth): add persistent startup auth gate and BoardScreen`
+
+### Progression Summary
+Added `BoardScreen` (`Source-Code/lib/screens/board_screen.dart`) showing the signed-in responder greeting, role badge, civic summary metrics, dispatch board feed, and logout action.
+Added `AuthGate` (`Source-Code/lib/screens/auth_gate.dart`) displaying a branded Volentra loading indicator while `AuthProvider.initialize()` restores local JSON session state, then automatically routing to `BoardScreen` when authenticated or `WelcomeScreen` when signed out.
+Updated `AppRoutes` (`app-routes.dart`) to wire `/board`, real `AuthProvider` login/register/logout actions, and `AuthGate` for `/`; replaced the starter shell in `app.dart` and `main.dart` with `VolentraApp`.
+Updated `widget_test.dart` to cover loading state, signed-out routing, and persistent auto-navigation to `BoardScreen`; verified with `flutter analyze` (0 errors, 0 warnings) and `flutter test --no-test-assets` (`+18: All tests passed!`).
+
+### Keylogger Report
+`setup/keylogger/Windows/logs/` contains session log files (including `2026-12-31__14-19-04.log`).
+Log contents were not read because `setup/AGENTS.md` still has unresolved merge conflict markers with conflicting rules on accessing keylogger logs.
+No `.log` files were staged or committed in this checkpoint.
+
+---
+
 ## [24b1875] - 2026-12-31 14:46:00 IST
 
 - **Progression**: `5334e0d` --> `ef864bb` --> `24b1875`
