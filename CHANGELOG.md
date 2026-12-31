@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [b1b22cd] - 2026-12-31 15:20:00 IST
+
+- **Progression**: `8475b10` --> `01c2eea` --> `b1b22cd`
+- **Old Commit Hash**: `8475b10`
+- **New Commit Hash**: `b1b22cd`
+- **Timestamp (IST)**: `2026-12-31 15:20:00 IST`
+- **Commit Message**: `feat(ui): update PostOpportunityScreen with status, contact, notes, Save and Cancel`
+
+### Progression Summary
+Refined `PostOpportunityScreen` (`Source-Code/lib/screens/post_opportunity_screen.dart`) to capture **Title**, **Phase** (`Prevention`/`Readiness`/`Action`), **Location**, **Participant contact**, **Request status** (`DropdownButtonFormField<OpportunityRequestStatus>`), **Notes**, **Volunteers needed**, and **Target date**, with responsive **Save** and **Cancel** buttons.
+Introduced the `PostedOpportunity` result class so `BoardScreen` preserves the exact participant contact and request status overrides on newly created `OpportunityCard` entries.
+Added widget tests in `Source-Code/test/post_opportunity_screen_test.dart` covering rendering of all fields/actions, validation + Save return payload, and Cancel returning `null`.
+Verified with `flutter analyze` (`No issues found!` on changed files) and `flutter test --no-test-assets` (`+32: All tests passed!`).
+
+### Keylogger Report
+`setup/keylogger/Windows/logs/` contains session log files (including `2026-12-31__14-19-04.log`).
+Log contents were not read because `setup/AGENTS.md` still has unresolved merge conflict markers with conflicting rules on accessing keylogger logs.
+No `.log` files were staged or committed in this checkpoint.
+
+---
+
 ## [8475b10] - 2026-12-31 15:16:00 IST
 
 - **Progression**: `ad81ed4` --> `21bf501` --> `8475b10`
