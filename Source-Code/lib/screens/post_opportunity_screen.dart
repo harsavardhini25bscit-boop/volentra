@@ -30,6 +30,7 @@ class PostOpportunityScreen extends StatefulWidget {
     super.key,
     this.onSave,
     this.onCancel,
+    this.now,
   });
 
   /// Optional callback invoked with the created [PostedOpportunity] on Save.
@@ -37,6 +38,9 @@ class PostOpportunityScreen extends StatefulWidget {
 
   /// Optional override invoked when Cancel is tapped.
   final VoidCallback? onCancel;
+
+  /// Optional clock override for deterministic default-date display/testing.
+  final DateTime? now;
 
   @override
   State<PostOpportunityScreen> createState() => _PostOpportunityScreenState();
@@ -52,7 +56,19 @@ class _PostOpportunityScreenState extends State<PostOpportunityScreen> {
 
   OpportunityPhase _phase = OpportunityPhase.readiness;
   OpportunityRequestStatus _requestStatus = OpportunityRequestStatus.open;
-  DateTime _targetDate = DateTime.now().add(const Duration(days: 2));
+  late DateTime _neededByDate;
+
+  DateTime get _today {
+    final reference = widget.now ?? DateTime.now();
+    return DateTime(reference.year, reference.month, reference.day);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    final today = _today;
+    _neededByDate = DateTime(today.year, today.month, today.day + 1);
+  }
 
   @override
   void dispose() {
@@ -82,16 +98,29 @@ class _PostOpportunityScreenState extends State<PostOpportunityScreen> {
     return '${dateTime.day} ${months[dateTime.month - 1]} ${dateTime.year}';
   }
 
-  Future<void> _pickDate() async {
-    final now = DateTime.now();
+  Future<void> _pickNeededByDate() async {
+    final firstDate = _today;
+    final lastDate = DateTime(firstDate.year + 3, firstDate.month, firstDate.day);
+    final initialDate = _neededByDate.isBefore(firstDate)
+        ? DateTime(firstDate.year, firstDate.month, firstDate.day + 1)
+        : _neededByDate;
+
     final picked = await showDatePicker(
       context: context,
-      initialDate: _targetDate.isBefore(now) ? now : _targetDate,
-      firstDate: DateTime(now.year, now.month, now.day),
-      lastDate: DateTime(now.year + 3),
+      helpText: 'Select needed by date',
+      initialDate: initialDate,
+      firstDate: firstDate,
+      lastDate: lastDate,
+      selectableDayPredicate: (date) {
+        final day = DateTime(date.year, date.month, date.day);
+        return !day.isBefore(firstDate);
+      },
     );
     if (picked != null && mounted) {
-      setState(() => _targetDate = picked);
+      final normalized = DateTime(picked.year, picked.month, picked.day);
+      if (!normalized.isBefore(firstDate)) {
+        setState(() => _neededByDate = normalized);
+      }
     }
   }
 
@@ -126,9 +155,9 @@ class _PostOpportunityScreenState extends State<PostOpportunityScreen> {
       phase: _phase,
       urgency: urgency,
       scheduledDate: DateTime(
-        _targetDate.year,
-        _targetDate.month,
-        _targetDate.day,
+        _neededByDate.year,
+        _neededByDate.month,
+        _neededByDate.day,
         9,
       ),
       volunteersNeeded: needed,
@@ -320,18 +349,24 @@ class _PostOpportunityScreenState extends State<PostOpportunityScreen> {
                         ),
                         const SizedBox(width: AppSpacing.md),
                         Expanded(
-                          child: InkWell(
-                            onTap: _pickDate,
-                            borderRadius: AppRadii.borderMd,
-                            child: InputDecorator(
-                              decoration: const InputDecoration(
-                                labelText: 'Target date',
-                                prefixIcon: Icon(Icons.event_outlined),
-                              ),
-                              child: Text(
-                                _formatDate(_targetDate),
-                                style: textTheme.bodyMedium?.copyWith(
-                                  color: colors.onSurface,
+                          child: Semantics(
+                            button: true,
+                            label:
+                                'Needed by date, ${_formatDate(_neededByDate)}',
+                            child: InkWell(
+                              onTap: _pickNeededByDate,
+                              borderRadius: AppRadii.borderMd,
+                              child: InputDecorator(
+                                decoration: const InputDecoration(
+                                  labelText: 'Needed by date',
+                                  helperText: 'Past dates disabled',
+                                  prefixIcon: Icon(Icons.event_outlined),
+                                ),
+                                child: Text(
+                                  _formatDate(_neededByDate),
+                                  style: textTheme.bodyMedium?.copyWith(
+                                    color: colors.onSurface,
+                                  ),
                                 ),
                               ),
                             ),

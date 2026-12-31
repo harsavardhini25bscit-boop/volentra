@@ -22,10 +22,57 @@ void main() {
       expect(find.text('Participant contact'), findsOneWidget);
       expect(find.text('Request status'), findsOneWidget);
       expect(find.text('Notes'), findsOneWidget);
+      expect(find.text('Needed by date'), findsOneWidget);
+      expect(find.text('Past dates disabled'), findsOneWidget);
       expect(find.text('Save'), findsOneWidget);
       expect(find.text('Cancel'), findsOneWidget);
     },
   );
+
+  testWidgets('defaults Needed by date to tomorrow and prevents past dates', (
+    tester,
+  ) async {
+    final fixedToday = DateTime(2026, 12, 15, 10, 0);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: PostOpportunityScreen(now: fixedToday),
+      ),
+    );
+
+    // Defaults to tomorrow (16 Dec 2026).
+    expect(find.text('16 Dec 2026'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Needed by date'));
+    await tester.tap(find.text('Needed by date'));
+    await tester.pumpAndSettle();
+
+    final picker = tester.widget<CalendarDatePicker>(
+      find.byType(CalendarDatePicker),
+    );
+    expect(picker.firstDate, DateTime(2026, 12, 15));
+    expect(picker.initialDate, DateTime(2026, 12, 16));
+    expect(
+      picker.selectableDayPredicate!(DateTime(2026, 12, 14)),
+      isFalse,
+    );
+    expect(
+      picker.selectableDayPredicate!(DateTime(2026, 12, 15)),
+      isTrue,
+    );
+    expect(
+      picker.selectableDayPredicate!(DateTime(2026, 12, 20)),
+      isTrue,
+    );
+
+    // Select a future date (20) and confirm OK updates the displayed date.
+    await tester.tap(find.text('20'));
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('20 Dec 2026'), findsOneWidget);
+  });
 
   testWidgets('validates required fields and returns PostedOpportunity on Save',
       (tester) async {
@@ -68,6 +115,7 @@ void main() {
       find.widgetWithText(TextFormField, 'Title'),
       'Emergency water check',
     );
+    await tester.ensureVisible(find.text('Action'));
     await tester.tap(find.text('Action'));
     await tester.pumpAndSettle();
     await tester.enterText(
