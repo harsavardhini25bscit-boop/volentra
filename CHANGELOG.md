@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [72c7690] - 2026-12-31 15:25:00 IST
+
+- **Progression**: `b1b22cd` --> `be33c16` --> `72c7690`
+- **Old Commit Hash**: `b1b22cd`
+- **New Commit Hash**: `72c7690`
+- **Timestamp (IST)**: `2026-12-31 15:25:00 IST`
+- **Commit Message**: `feat(ui): add Needed by date picker defaulting to tomorrow with past dates disabled`
+
+### Progression Summary
+Updated `PostOpportunityScreen` (`Source-Code/lib/screens/post_opportunity_screen.dart`) with a **Needed by date** field powered by `showDatePicker`, defaulting to **tomorrow** (`_today + 1 day`).
+Prevented selecting past dates using both `firstDate: _today` and `selectableDayPredicate`, plus a guard before updating state and a clear `Past dates disabled` helper label.
+Added an optional `now` clock override for deterministic testing and added a widget test in `post_opportunity_screen_test.dart` confirming the tomorrow default, disabled past dates, and future date selection.
+Verified with `flutter analyze` (`No issues found!`) and `flutter test --no-test-assets test/post_opportunity_screen_test.dart` (`+4: All tests passed!`).
+
+### Keylogger Report
+`setup/keylogger/Windows/logs/` contains session log files (including `2026-12-31__14-19-04.log`).
+Log contents were not read because `setup/AGENTS.md` still has unresolved merge conflict markers with conflicting rules on accessing keylogger logs.
+No `.log` files were staged or committed in this checkpoint.
+
+---
+
 ## [b1b22cd] - 2026-12-31 15:20:00 IST
 
 - **Progression**: `8475b10` --> `01c2eea` --> `b1b22cd`
