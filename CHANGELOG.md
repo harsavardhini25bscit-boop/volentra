@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [24b1875] - 2026-12-31 14:46:00 IST
+
+- **Progression**: `5334e0d` --> `ef864bb` --> `24b1875`
+- **Old Commit Hash**: `5334e0d`
+- **New Commit Hash**: `24b1875`
+- **Timestamp (IST)**: `2026-12-31 14:46:00 IST`
+- **Commit Message**: `feat(auth): add provider, UserModel, and AuthProvider with JSON storage`
+
+### Progression Summary
+Added `provider` (`^6.1.6`) and promoted `crypto` (`^3.0.8`) to a direct dependency in `Source-Code/pubspec.yaml` alongside existing `shared_preferences` (`^2.5.3`).
+Created `Source-Code/lib/models/user_model.dart` (`UserModel` with strict JSON serialization and no password fields) and `Source-Code/lib/providers/auth_provider.dart` (`AuthProvider extends ChangeNotifier`).
+Implemented local JSON user storage in `SharedPreferences` with salted SHA-256 password hashing, constant-time hash comparison, duplicate email prevention, `rememberMe` session persistence, `initialize`, `register`, `login`, `logout`, and safe recovery from corrupted JSON.
+Added unit tests in `Source-Code/test/auth_provider_test.dart`; verified with `flutter analyze` (`No issues found!`) and `flutter test --no-test-assets test/auth_provider_test.dart` (`+6: All tests passed!`).
+
+### Keylogger Report
+`setup/keylogger/Windows/logs/` contains session log files (including `2026-12-31__14-19-04.log`).
+Log contents were not read because `setup/AGENTS.md` still has unresolved merge conflict markers with conflicting rules on accessing keylogger logs.
+No `.log` files were staged or committed in this checkpoint.
+
+---
+
 ## [5334e0d] - 2026-12-31 14:40:00 IST
 
 - **Progression**: `1a14d0f` --> `588457f` --> `5334e0d`
