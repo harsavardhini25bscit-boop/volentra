@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/opportunity_model.dart';
 import '../theme/app-theme.dart';
+import '../utils/date_helpers.dart';
 
 /// Request workflow state displayed on an [OpportunityCard].
 enum OpportunityRequestStatus {
@@ -29,6 +30,7 @@ class OpportunityCard extends StatelessWidget {
     this.requestStatus,
     this.participantContact,
     this.targetDate,
+    this.now,
     this.onTap,
     this.onEdit,
     this.onDelete,
@@ -54,6 +56,9 @@ class OpportunityCard extends StatelessWidget {
 
   /// Optional target date override; defaults to [Opportunity.scheduledDate].
   final DateTime? targetDate;
+
+  /// Optional reference clock override for deterministic urgency calculations.
+  final DateTime? now;
 
   /// Optional callback invoked when the card body is tapped.
   final VoidCallback? onTap;
@@ -99,6 +104,50 @@ class OpportunityCard extends StatelessWidget {
             ? participantContact!.trim()
             : opportunity.organization;
     final effectiveTargetDate = targetDate ?? opportunity.scheduledDate;
+    final referenceNow = now ?? DateTime.now();
+    final isOverdue = !isCompleted &&
+        DateHelpers.isOverdue(effectiveTargetDate, reference: referenceNow);
+    final isDueToday = !isCompleted &&
+        DateHelpers.isDueToday(effectiveTargetDate, reference: referenceNow);
+    final dueLabel = isCompleted
+        ? 'Completed'
+        : DateHelpers.formatDueLabel(
+            effectiveTargetDate,
+            reference: referenceNow,
+          );
+
+    final Color cardBorderColor = isCompleted
+        ? semantic.success
+        : isOverdue
+            ? semantic.critical
+            : isDueToday
+                ? semantic.warning
+                : colors.outlineVariant;
+    final double cardBorderWidth =
+        isOverdue ? 1.8 : (isDueToday || isCompleted ? 1.4 : 1.0);
+    final Color? cardBackgroundColor = isCompleted
+        ? Color.alphaBlend(
+            semantic.success.withValues(alpha: 0.06),
+            colors.surfaceContainerLowest,
+          )
+        : isOverdue
+            ? Color.alphaBlend(
+                semantic.critical.withValues(alpha: 0.04),
+                colors.surfaceContainerLowest,
+              )
+            : isDueToday
+                ? Color.alphaBlend(
+                    semantic.warning.withValues(alpha: 0.05),
+                    colors.surfaceContainerLowest,
+                  )
+                : null;
+    final Color dueValueColor = isCompleted
+        ? semantic.success
+        : isOverdue
+            ? semantic.critical
+            : isDueToday
+                ? semantic.warning
+                : colors.onSurface;
 
     final (phaseColor, phaseContainer, onPhaseColor, phaseIcon) =
         switch (opportunity.phase) {
@@ -154,6 +203,11 @@ class OpportunityCard extends StatelessWidget {
             .clamp(0.0, 1.0);
 
     return Card(
+      color: cardBackgroundColor,
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadii.borderLg,
+        side: BorderSide(color: cardBorderColor, width: cardBorderWidth),
+      ),
       child: AnimatedOpacity(
         opacity: isCompleted ? 0.62 : 1.0,
         duration: const Duration(milliseconds: 180),
@@ -166,7 +220,7 @@ class OpportunityCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Badges row: phase badge + request status badge + optional edit/delete
+                // Badges row: phase badge + request status badge + urgency badge + actions
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
@@ -175,6 +229,26 @@ class OpportunityCard extends StatelessWidget {
                         spacing: AppSpacing.sm,
                         runSpacing: AppSpacing.xs,
                         children: [
+                          if (isOverdue)
+                            _StatusPill(
+                              icon: Icons.priority_high_rounded,
+                              label: 'URGENT',
+                              borderColor:
+                                  semantic.critical.withValues(alpha: 0.45),
+                              backgroundColor: semantic.critical,
+                              foregroundColor: semantic.onCritical,
+                              iconColor: semantic.onCritical,
+                            )
+                          else if (isDueToday)
+                            _StatusPill(
+                              icon: Icons.today_rounded,
+                              label: 'DUE TODAY',
+                              borderColor:
+                                  semantic.warning.withValues(alpha: 0.40),
+                              backgroundColor: semantic.warningContainer,
+                              foregroundColor: semantic.onWarningContainer,
+                              iconColor: semantic.warning,
+                            ),
                           _StatusPill(
                             icon: phaseIcon,
                             label: opportunity.phase.label,
@@ -299,11 +373,19 @@ class OpportunityCard extends StatelessWidget {
                     const SizedBox(width: AppSpacing.md),
                     Expanded(
                       child: _MetaItem(
-                        icon: Icons.event_outlined,
-                        label: 'Target date',
+                        icon: isOverdue
+                            ? Icons.warning_amber_rounded
+                            : Icons.event_outlined,
+                        label: dueLabel,
                         value: _formatDate(effectiveTargetDate),
                         colors: colors,
                         textTheme: textTheme,
+                        iconColor: isOverdue || isDueToday || isCompleted
+                            ? dueValueColor
+                            : null,
+                        valueColor: isOverdue || isDueToday || isCompleted
+                            ? dueValueColor
+                            : null,
                       ),
                     ),
                   ],
@@ -433,6 +515,8 @@ class _MetaItem extends StatelessWidget {
     required this.value,
     required this.colors,
     required this.textTheme,
+    this.iconColor,
+    this.valueColor,
   });
 
   final IconData icon;
@@ -440,6 +524,8 @@ class _MetaItem extends StatelessWidget {
   final String value;
   final ColorScheme colors;
   final TextTheme textTheme;
+  final Color? iconColor;
+  final Color? valueColor;
 
   @override
   Widget build(BuildContext context) {
@@ -448,7 +534,11 @@ class _MetaItem extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(top: 2),
-          child: Icon(icon, size: 16, color: colors.onSurfaceVariant),
+          child: Icon(
+            icon,
+            size: 16,
+            color: iconColor ?? colors.onSurfaceVariant,
+          ),
         ),
         const SizedBox(width: AppSpacing.xs + 2),
         Expanded(
@@ -457,8 +547,11 @@ class _MetaItem extends StatelessWidget {
             children: [
               Text(
                 label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: textTheme.labelSmall?.copyWith(
-                  color: colors.onSurfaceVariant,
+                  color: valueColor ?? colors.onSurfaceVariant,
+                  fontWeight: valueColor != null ? FontWeight.w700 : null,
                 ),
               ),
               Text(
@@ -466,7 +559,7 @@ class _MetaItem extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: textTheme.bodySmall?.copyWith(
-                  color: colors.onSurface,
+                  color: valueColor ?? colors.onSurface,
                   fontWeight: FontWeight.w600,
                 ),
               ),

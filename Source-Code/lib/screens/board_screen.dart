@@ -494,6 +494,7 @@ class BoardScreen extends StatelessWidget {
                             participantContact:
                                 opportunitiesProvider.contactFor(opportunity),
                             targetDate: opportunity.scheduledDate,
+                            now: currentDate,
                             onTap: () =>
                                 _openEditOpportunity(context, opportunity),
                             onEdit: () =>

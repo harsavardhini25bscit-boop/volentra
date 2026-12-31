@@ -99,4 +99,75 @@ void main() {
       expect(toggledValue, isFalse);
     },
   );
+
+  testWidgets('applies red border and URGENT badge for overdue requests', (
+    tester,
+  ) async {
+    final opportunity = SampleOpportunities.all.first;
+    final ref = DateTime(2026, 12, 31, 12, 0);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Scaffold(
+          body: OpportunityCard(
+            opportunity: opportunity,
+            targetDate: DateTime(2026, 12, 29),
+            now: ref,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('URGENT'), findsOneWidget);
+    expect(find.text('Overdue by 2 days'), findsOneWidget);
+    final card = tester.widget<Card>(find.byType(Card));
+    final shape = card.shape! as RoundedRectangleBorder;
+    expect(shape.side.color, VolentraSemanticColors.light.critical);
+  });
+
+  testWidgets('applies orange styling for today requests and green for completed',
+      (tester) async {
+    final opportunity = SampleOpportunities.all.first;
+    final ref = DateTime(2026, 12, 31, 12, 0);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Scaffold(
+          body: OpportunityCard(
+            opportunity: opportunity,
+            targetDate: DateTime(2026, 12, 31, 18, 0),
+            now: ref,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('DUE TODAY'), findsOneWidget);
+    expect(find.text('Due today'), findsOneWidget);
+    var card = tester.widget<Card>(find.byType(Card));
+    var shape = card.shape! as RoundedRectangleBorder;
+    expect(shape.side.color, VolentraSemanticColors.light.warning);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Scaffold(
+          body: OpportunityCard(
+            opportunity: opportunity,
+            targetDate: DateTime(2026, 12, 29),
+            now: ref,
+            isCompleted: true,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('URGENT'), findsNothing);
+    expect(find.text('Closed'), findsOneWidget);
+    card = tester.widget<Card>(find.byType(Card));
+    shape = card.shape! as RoundedRectangleBorder;
+    expect(shape.side.color, VolentraSemanticColors.light.success);
+  });
 }
