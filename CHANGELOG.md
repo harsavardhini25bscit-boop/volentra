@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [12a5c77] - 2026-12-31 15:54:00 IST
+
+- **Progression**: `beea1a9` --> `2d25ed6` --> `12a5c77`
+- **Old Commit Hash**: `beea1a9`
+- **New Commit Hash**: `12a5c77`
+- **Timestamp (IST)**: `2026-12-31 15:54:00 IST`
+- **Commit Message**: `feat(ui): add urgency indicators for overdue, due-today, and completed cards`
+
+### Progression Summary
+Added urgency indicators to `OpportunityCard` (`Source-Code/lib/widgets/opportunity_card.dart`) powered by `DateHelpers` (`isOverdue`, `isDueToday`, `formatDueLabel`) with an optional `now` reference clock override.
+Styled **overdue** requests with a red border (`1.8dp`), subtle red tint, solid red `URGENT` badge, and red overdue label; **due-today** requests with an orange border (`1.4dp`), subtle amber tint, `DUE TODAY` badge, and orange due label; and **completed** requests with a green border (`1.4dp`), subtle green tint, and `Completed` / `Closed` green styling.
+Forwarded `currentDate` from `BoardScreen` to `OpportunityCard` for consistent urgency evaluation across cards.
+Added widget tests in `Source-Code/test/opportunity_card_test.dart`; verified with `flutter analyze` (`No issues found!`) and `flutter test --no-test-assets` (`+49: All tests passed!`).
+
+### Keylogger Report
+`setup/keylogger/Windows/logs/` contains session log files (including `2026-12-31__14-19-04.log`).
+Log contents were not read because `setup/AGENTS.md` still has unresolved merge conflict markers with conflicting rules on accessing keylogger logs.
+No `.log` files were staged or committed in this checkpoint.
+
+---
+
 ## [beea1a9] - 2026-12-31 15:49:30 IST
 
 - **Progression**: `e88bf2c` --> `8cf8b03` --> `beea1a9`
