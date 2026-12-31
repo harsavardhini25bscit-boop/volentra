@@ -3,42 +3,54 @@ import 'package:provider/provider.dart';
 
 import 'app-routes.dart';
 import 'providers/auth_provider.dart';
+import 'providers/opportunities_provider.dart';
 import 'screens/auth_gate.dart';
 import 'theme/app-theme.dart';
 
 /// Root Volentra application widget configured with persistent startup
-/// authentication, Material 3 civic-response theming, and named routing.
+/// authentication, [OpportunitiesProvider] state management, Material 3
+/// civic-response theming, and named routing.
 class VolentraApp extends StatelessWidget {
   const VolentraApp({
     super.key,
     this.authProvider,
+    this.opportunitiesProvider,
   });
 
   /// Optional pre-created [AuthProvider] useful for tests or custom wiring.
   final AuthProvider? authProvider;
 
+  /// Optional pre-created [OpportunitiesProvider] useful for tests.
+  final OpportunitiesProvider? opportunitiesProvider;
+
   @override
   Widget build(BuildContext context) {
-    final materialApp = MaterialApp(
-      title: 'Volentra',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
-      darkTheme: AppTheme.dark,
-      themeMode: ThemeMode.system,
-      home: const AuthGate(),
-      onGenerateRoute: AppRoutes.onGenerateRoute,
-    );
-
-    if (authProvider != null) {
-      return ChangeNotifierProvider<AuthProvider>.value(
-        value: authProvider!,
-        child: materialApp,
-      );
-    }
-
-    return ChangeNotifierProvider<AuthProvider>(
-      create: (_) => AuthProvider()..initialize(),
-      child: materialApp,
+    return MultiProvider(
+      providers: [
+        if (authProvider != null)
+          ChangeNotifierProvider<AuthProvider>.value(value: authProvider!)
+        else
+          ChangeNotifierProvider<AuthProvider>(
+            create: (_) => AuthProvider()..initialize(),
+          ),
+        if (opportunitiesProvider != null)
+          ChangeNotifierProvider<OpportunitiesProvider>.value(
+            value: opportunitiesProvider!,
+          )
+        else
+          ChangeNotifierProvider<OpportunitiesProvider>(
+            create: (_) => OpportunitiesProvider(),
+          ),
+      ],
+      child: MaterialApp(
+        title: 'Volentra',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light,
+        darkTheme: AppTheme.dark,
+        themeMode: ThemeMode.system,
+        home: const AuthGate(),
+        onGenerateRoute: AppRoutes.onGenerateRoute,
+      ),
     );
   }
 }

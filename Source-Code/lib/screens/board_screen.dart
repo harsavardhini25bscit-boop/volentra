@@ -1,23 +1,22 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../models/opportunity_model.dart';
 import '../models/user_model.dart';
 import '../providers/auth_provider.dart';
+import '../providers/opportunities_provider.dart';
 import '../theme/app-theme.dart';
 import '../widgets/opportunity_card.dart';
 import 'post_opportunity_screen.dart';
 
 /// Authenticated Volentra community response board with personalised
 /// time-of-day greeting, current date, live user/session data, opportunities
-/// list rendered via [ListView.separated], floating action button to post new
-/// opportunities, and a confirmed logout flow.
-class BoardScreen extends StatefulWidget {
+/// list rendered via [ListView.separated] backed by [OpportunitiesProvider],
+/// floating action button to post new opportunities, and a confirmed logout flow.
+class BoardScreen extends StatelessWidget {
   const BoardScreen({
     super.key,
     this.onLogout,
     this.now,
-    this.initialOpportunities,
   });
 
   /// Invoked after the user confirms logout in the confirmation dialog.
@@ -25,29 +24,6 @@ class BoardScreen extends StatefulWidget {
 
   /// Optional clock override for deterministic display/testing.
   final DateTime? now;
-
-  /// Optional initial opportunity list override; defaults to
-  /// [SampleOpportunities.all].
-  final List<Opportunity>? initialOpportunities;
-
-  @override
-  State<BoardScreen> createState() => _BoardScreenState();
-}
-
-class _BoardScreenState extends State<BoardScreen> {
-  late final List<Opportunity> _opportunities;
-  final Set<String> _completedIds = <String>{};
-  final Map<String, String> _contactOverrides = <String, String>{};
-  final Map<String, OpportunityRequestStatus> _statusOverrides =
-      <String, OpportunityRequestStatus>{};
-
-  @override
-  void initState() {
-    super.initState();
-    _opportunities = List<Opportunity>.of(
-      widget.initialOpportunities ?? SampleOpportunities.all,
-    );
-  }
 
   String _greetingFor(DateTime dateTime) {
     final hour = dateTime.hour;
@@ -104,38 +80,43 @@ class _BoardScreenState extends State<BoardScreen> {
     return '${local.day} ${months[local.month - 1]} ${local.year}';
   }
 
-  OpportunityRequestStatus _statusFor(Opportunity opportunity) {
-    if (_completedIds.contains(opportunity.id)) {
-      return OpportunityRequestStatus.completed;
-    }
-    final override = _statusOverrides[opportunity.id];
-    if (override != null) return override;
-    if (opportunity.urgency == OpportunityUrgency.critical) {
-      return OpportunityRequestStatus.assigned;
-    }
-    if (opportunity.phase == OpportunityPhase.readiness) {
-      return OpportunityRequestStatus.pending;
-    }
-    return OpportunityRequestStatus.open;
-  }
-
-  Future<void> _openPostOpportunity() async {
+  Future<void> _openPostOpportunity(BuildContext context) async {
     final posted = await Navigator.of(context).push<PostedOpportunity>(
       MaterialPageRoute<PostedOpportunity>(
         builder: (_) => const PostOpportunityScreen(),
       ),
     );
-    if (posted == null || !mounted) return;
-    final created = posted.opportunity;
-    setState(() {
-      _opportunities.insert(0, created);
-      _contactOverrides[created.id] = posted.participantContact;
-      _statusOverrides[created.id] = posted.requestStatus;
-      if (posted.requestStatus == OpportunityRequestStatus.completed) {
-        _completedIds.add(created.id);
-      }
-    });
-    ScaffoldMessenger.maybeOf(context)
+    if (posted == null || !context.mounted) return;
+
+    final provider = context.read<OpportunitiesProvider>();
+    final created = provider.addOpportunity(
+      title: posted.opportunity.title,
+      phase: posted.opportunity.phase,
+      location: posted.opportunity.location,
+      participantContact: posted.participantContact,
+      notes: posted.opportunity.summary,
+      requestStatus: posted.requestStatus,
+      volunteersNeeded: posted.opportunity.volunteersNeeded,
+      neededByDate: posted.opportunity.scheduledDate,
+      urgency: posted.opportunity.urgency,
+      requiredSkills: posted.opportunity.requiredSkills,
+    );
+
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (created == null) {
+      messenger
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              provider.errorMessage ?? 'Unable to add opportunity.',
+            ),
+          ),
+        );
+      return;
+    }
+
+    messenger
       ?..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(content: Text('Posted "${created.title}" to the board.')),
@@ -175,8 +156,8 @@ class _BoardScreenState extends State<BoardScreen> {
     );
 
     if (confirmed != true || !context.mounted) return;
-    if (widget.onLogout != null) {
-      widget.onLogout!();
+    if (onLogout != null) {
+      onLogout!();
       return;
     }
     await context.read<AuthProvider>().logout();
@@ -190,18 +171,18 @@ class _BoardScreenState extends State<BoardScreen> {
     final semantic = VolentraSemanticColors.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final auth = context.watch<AuthProvider>();
+    final opportunitiesProvider = context.watch<OpportunitiesProvider>();
+    final opportunities = opportunitiesProvider.opportunities;
     final user = auth.currentUser;
 
-    final currentDate = widget.now ?? DateTime.now();
+    final currentDate = now ?? DateTime.now();
     final formattedDate = _formatDate(currentDate);
     final displayName = user?.name ?? 'Responder';
     final firstName = displayName.trim().split(RegExp(r'\s+')).first;
     final greeting = '${_greetingFor(currentDate)}, $firstName';
 
-    final actionCount = _opportunities
-        .where((opp) => opp.phase == OpportunityPhase.action)
-        .length;
-    final completedCount = _completedIds.length;
+    final actionCount = opportunitiesProvider.actionCount;
+    final completedCount = opportunitiesProvider.completedCount;
 
     return Scaffold(
       appBar: AppBar(
@@ -238,7 +219,7 @@ class _BoardScreenState extends State<BoardScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _openPostOpportunity,
+        onPressed: () => _openPostOpportunity(context),
         tooltip: 'Post opportunity',
         icon: const Icon(Icons.add_rounded),
         label: const Text('Post opportunity'),
@@ -283,7 +264,7 @@ class _BoardScreenState extends State<BoardScreen> {
                             Expanded(
                               child: _BoardMetricCard(
                                 label: 'Opportunities',
-                                value: '${_opportunities.length}',
+                                value: '${opportunities.length}',
                                 icon: Icons.volunteer_activism_outlined,
                                 accent: colors.primary,
                                 containerColor: colors.primaryContainer,
@@ -319,7 +300,7 @@ class _BoardScreenState extends State<BoardScreen> {
                                 Expanded(
                                   child: _BoardMetricCard(
                                     label: 'Opportunities',
-                                    value: '${_opportunities.length}',
+                                    value: '${opportunities.length}',
                                     icon: Icons.volunteer_activism_outlined,
                                     accent: colors.primary,
                                     containerColor: colors.primaryContainer,
@@ -380,7 +361,7 @@ class _BoardScreenState extends State<BoardScreen> {
                             ),
                           ),
                           Text(
-                            '${_opportunities.length} listed',
+                            '${opportunities.length} listed',
                             style: textTheme.labelMedium?.copyWith(
                               color: colors.onSurfaceVariant,
                             ),
@@ -391,29 +372,26 @@ class _BoardScreenState extends State<BoardScreen> {
                       ListView.separated(
                         shrinkWrap: true,
                         physics: const NeverScrollableScrollPhysics(),
-                        itemCount: _opportunities.length,
+                        itemCount: opportunities.length,
                         separatorBuilder: (_, _) =>
                             const SizedBox(height: AppSpacing.md),
                         itemBuilder: (context, index) {
-                          final opportunity = _opportunities[index];
+                          final opportunity = opportunities[index];
                           final isCompleted =
-                              _completedIds.contains(opportunity.id);
+                              opportunitiesProvider.isCompleted(opportunity.id);
                           return OpportunityCard(
                             opportunity: opportunity,
                             isCompleted: isCompleted,
-                            requestStatus: _statusFor(opportunity),
+                            requestStatus:
+                                opportunitiesProvider.statusFor(opportunity),
                             participantContact:
-                                _contactOverrides[opportunity.id] ??
-                                    opportunity.organization,
+                                opportunitiesProvider.contactFor(opportunity),
                             targetDate: opportunity.scheduledDate,
                             onToggleCompleted: (checked) {
-                              setState(() {
-                                if (checked) {
-                                  _completedIds.add(opportunity.id);
-                                } else {
-                                  _completedIds.remove(opportunity.id);
-                                }
-                              });
+                              opportunitiesProvider.toggleCompleted(
+                                opportunity.id,
+                                checked,
+                              );
                             },
                           );
                         },

@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:rainwater_calculator/models/opportunity_model.dart';
 import 'package:rainwater_calculator/models/user_model.dart';
 import 'package:rainwater_calculator/providers/auth_provider.dart';
+import 'package:rainwater_calculator/providers/opportunities_provider.dart';
 import 'package:rainwater_calculator/screens/board_screen.dart';
 import 'package:rainwater_calculator/screens/post_opportunity_screen.dart';
 import 'package:rainwater_calculator/theme/app-theme.dart';
@@ -15,7 +16,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  Future<AuthProvider> createAuthenticatedProvider() async {
+  Future<Widget> wrapWithProviders({
+    required Widget child,
+    OpportunitiesProvider? opportunitiesProvider,
+  }) async {
     final user = UserModel(
       id: 'usr_123',
       name: 'Asha Verma',
@@ -27,21 +31,24 @@ void main() {
     });
     final auth = AuthProvider();
     await auth.initialize();
-    return auth;
+
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AuthProvider>.value(value: auth),
+        ChangeNotifierProvider<OpportunitiesProvider>.value(
+          value: opportunitiesProvider ?? OpportunitiesProvider(),
+        ),
+      ],
+      child: MaterialApp(theme: AppTheme.light, home: child),
+    );
   }
 
   testWidgets('displays personalised greeting, current date, and user data', (
     tester,
   ) async {
-    final auth = await createAuthenticatedProvider();
-
     await tester.pumpWidget(
-      ChangeNotifierProvider<AuthProvider>.value(
-        value: auth,
-        child: MaterialApp(
-          theme: AppTheme.light,
-          home: BoardScreen(now: DateTime(2026, 12, 31, 14, 30)),
-        ),
+      await wrapWithProviders(
+        child: BoardScreen(now: DateTime(2026, 12, 31, 14, 30)),
       ),
     );
 
@@ -56,18 +63,13 @@ void main() {
   testWidgets('shows confirmation dialog on logout and handles cancel/confirm', (
     tester,
   ) async {
-    final auth = await createAuthenticatedProvider();
     var logoutCount = 0;
 
     await tester.pumpWidget(
-      ChangeNotifierProvider<AuthProvider>.value(
-        value: auth,
-        child: MaterialApp(
-          theme: AppTheme.light,
-          home: BoardScreen(
-            now: DateTime(2026, 12, 31, 9, 0),
-            onLogout: () => logoutCount++,
-          ),
+      await wrapWithProviders(
+        child: BoardScreen(
+          now: DateTime(2026, 12, 31, 9, 0),
+          onLogout: () => logoutCount++,
         ),
       ),
     );
@@ -96,16 +98,11 @@ void main() {
 
   testWidgets('displays opportunities via ListView.separated and toggles state',
       (tester) async {
-    final auth = await createAuthenticatedProvider();
     final samples = SampleOpportunities.all;
 
     await tester.pumpWidget(
-      ChangeNotifierProvider<AuthProvider>.value(
-        value: auth,
-        child: MaterialApp(
-          theme: AppTheme.light,
-          home: BoardScreen(now: DateTime(2026, 12, 31, 14, 30)),
-        ),
+      await wrapWithProviders(
+        child: BoardScreen(now: DateTime(2026, 12, 31, 14, 30)),
       ),
     );
 
@@ -133,15 +130,9 @@ void main() {
   testWidgets('FAB navigates to PostOpportunityScreen', (
     tester,
   ) async {
-    final auth = await createAuthenticatedProvider();
-
     await tester.pumpWidget(
-      ChangeNotifierProvider<AuthProvider>.value(
-        value: auth,
-        child: MaterialApp(
-          theme: AppTheme.light,
-          home: BoardScreen(now: DateTime(2026, 12, 31, 14, 30)),
-        ),
+      await wrapWithProviders(
+        child: BoardScreen(now: DateTime(2026, 12, 31, 14, 30)),
       ),
     );
 
