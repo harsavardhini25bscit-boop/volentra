@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [1a14d0f] - 2026-12-31 14:37:00 IST
+
+- **Progression**: `b24d815` --> `62dd963` --> `1a14d0f`
+- **Old Commit Hash**: `b24d815`
+- **New Commit Hash**: `1a14d0f`
+- **Timestamp (IST)**: `2026-12-31 14:37:00 IST`
+- **Commit Message**: `feat(nav): configure named routes for welcome, login, and register`
+
+### Progression Summary
+Added `Source-Code/lib/app-routes.dart` defining `AppRoutes` with named constants for `WelcomeScreen` (`/`), `LoginScreen` (`/login`), and `RegisterScreen` (`/register`).
+Wired working navigation callbacks using `pushNamed` from welcome, `pushReplacementNamed` when switching between login and register (preventing back-stack loops), and safe back handling returning to welcome.
+Included `AppRoutes.routes`, `AppRoutes.onGenerateRoute` with a fallback to `WelcomeScreen`, and helper methods (`openLogin`, `openRegister`, `resetToWelcome`).
+Verified with `flutter analyze lib/app-routes.dart` (0 errors, 0 warnings, 1 `file_names` info lint for the hyphenated filename).
+
+### Keylogger Report
+`setup/keylogger/Windows/logs/` contains session log files (including `2026-12-31__14-19-04.log`).
+Log contents were not read because `setup/AGENTS.md` still has unresolved merge conflict markers with conflicting rules on accessing keylogger logs.
+No `.log` files were staged or committed in this checkpoint.
+
+---
+
 ## [b24d815] - 2026-12-31 14:35:00 IST
 
 - **Progression**: `80c2e9b` --> `859b400` --> `b24d815`
