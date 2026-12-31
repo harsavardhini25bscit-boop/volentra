@@ -298,4 +298,51 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(OpportunityCard), findsNWidgets(samples.length));
   });
+
+  testWidgets('shows polished empty state with Post button and supports refresh',
+      (tester) async {
+    final emptyProvider = OpportunitiesProvider(initialOpportunities: const []);
+    final ref = DateTime(2026, 12, 31, 14, 30);
+
+    await tester.pumpWidget(
+      await wrapWithProviders(
+        opportunitiesProvider: emptyProvider,
+        child: BoardScreen(now: ref),
+      ),
+    );
+
+    expect(find.text('No volunteer opportunities yet'), findsOneWidget);
+    expect(find.text('Post first opportunity'), findsOneWidget);
+    expect(find.byType(RefreshIndicator), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Post first opportunity'));
+    await tester.tap(find.text('Post first opportunity'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PostOpportunityScreen), findsOneWidget);
+  });
+
+  testWidgets('shows filter empty state actions and resets filter to All', (
+    tester,
+  ) async {
+    final ref = DateTime(2026, 12, 31, 14, 30);
+
+    await tester.pumpWidget(
+      await wrapWithProviders(
+        child: BoardScreen(now: ref),
+      ),
+    );
+
+    final urgentChip = find.widgetWithText(FilterChip, 'Urgent (0)');
+    await tester.ensureVisible(urgentChip);
+    await tester.tap(urgentChip);
+    await tester.pumpAndSettle();
+
+    expect(find.text('No overdue requests right now.'), findsOneWidget);
+    expect(find.text('Add opportunity'), findsOneWidget);
+    expect(find.text('Show all'), findsOneWidget);
+
+    await tester.tap(find.text('Show all'));
+    await tester.pumpAndSettle();
+    expect(find.byType(OpportunityCard), findsNWidgets(6));
+  });
 }

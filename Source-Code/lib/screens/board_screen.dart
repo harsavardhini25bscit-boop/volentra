@@ -364,35 +364,54 @@ class _BoardScreenState extends State<BoardScreen> {
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final maxWidth = constraints.maxWidth >= 900 ? 960.0 : 680.0;
+            final maxWidth = constraints.maxWidth >= 1080
+                ? 1040.0
+                : constraints.maxWidth >= 900
+                    ? 960.0
+                    : 680.0;
             final isWide = constraints.maxWidth >= 700;
+            final useTwoColumns = constraints.maxWidth >= 860;
 
-            return SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.lg,
-                AppSpacing.lg,
-                AppSpacing.section * 2,
-              ),
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: maxWidth),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Personalised greeting + current date banner
-                      _GreetingBanner(
-                        greeting: greeting,
-                        displayName: displayName,
-                        email: user?.email ?? '',
-                        roleLabel: (user?.role ?? 'volunteer').toUpperCase(),
-                        formattedDate: formattedDate,
-                        colors: colors,
-                        textTheme: textTheme,
-                        semantic: semantic,
-                        isDark: isDark,
-                      ),
-                      const SizedBox(height: AppSpacing.xl),
+            return RefreshIndicator(
+              onRefresh: () async {
+                await opportunitiesProvider.refresh();
+                if (!context.mounted) return;
+                ScaffoldMessenger.maybeOf(context)
+                  ?..hideCurrentSnackBar()
+                  ..showSnackBar(
+                    const SnackBar(
+                      content: Text('Board refreshed.'),
+                      duration: Duration(seconds: 2),
+                    ),
+                  );
+              },
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  AppSpacing.lg,
+                  AppSpacing.lg,
+                  AppSpacing.section * 2,
+                ),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: maxWidth),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // Personalised greeting + current date banner
+                        _GreetingBanner(
+                          greeting: greeting,
+                          displayName: displayName,
+                          email: user?.email ?? '',
+                          roleLabel: (user?.role ?? 'volunteer').toUpperCase(),
+                          formattedDate: formattedDate,
+                          colors: colors,
+                          textTheme: textTheme,
+                          semantic: semantic,
+                          isDark: isDark,
+                        ),
+                        const SizedBox(height: AppSpacing.xl),
 
                       // Summary metrics
                       if (isWide)
@@ -530,80 +549,156 @@ class _BoardScreenState extends State<BoardScreen> {
                       ),
                       const SizedBox(height: AppSpacing.xl),
 
-                      if (showUrgent) ...[
-                        _OpportunitySection(
-                          title: 'Urgent',
-                          subtitle: 'Overdue · Oldest due date first',
-                          emptyMessage: 'No overdue requests right now.',
-                          icon: Icons.priority_high_rounded,
-                          accent: semantic.critical,
-                          badgeBackground: semantic.criticalContainer,
-                          badgeForeground: semantic.onCriticalContainer,
-                          items: sections.urgent,
-                          provider: opportunitiesProvider,
-                          currentDate: currentDate,
-                          onEdit: (opp) => _openEditOpportunity(context, opp),
-                          onDelete: (opp) =>
-                              _confirmDeleteOpportunity(context, opp),
-                        ),
-                        const SizedBox(height: AppSpacing.xl),
-                      ],
-
-                      if (showToday) ...[
-                        _OpportunitySection(
-                          title: 'Needed Today',
-                          subtitle: 'Due today · Earliest first',
-                          emptyMessage: 'Nothing due today.',
-                          icon: Icons.today_rounded,
-                          accent: semantic.warning,
-                          badgeBackground: semantic.warningContainer,
-                          badgeForeground: semantic.onWarningContainer,
-                          items: sections.neededToday,
-                          provider: opportunitiesProvider,
-                          currentDate: currentDate,
-                          onEdit: (opp) => _openEditOpportunity(context, opp),
-                          onDelete: (opp) =>
-                              _confirmDeleteOpportunity(context, opp),
-                        ),
-                        const SizedBox(height: AppSpacing.xl),
-                      ],
-
-                      if (showUpcoming) ...[
-                        _OpportunitySection(
-                          title: 'Upcoming',
-                          subtitle: 'Scheduled ahead · Soonest first',
-                          emptyMessage: 'No upcoming requests scheduled.',
-                          icon: Icons.upcoming_outlined,
-                          accent: colors.primary,
-                          badgeBackground: colors.primaryContainer,
-                          badgeForeground: colors.onPrimaryContainer,
-                          items: sections.upcoming,
-                          provider: opportunitiesProvider,
-                          currentDate: currentDate,
-                          onEdit: (opp) => _openEditOpportunity(context, opp),
-                          onDelete: (opp) =>
-                              _confirmDeleteOpportunity(context, opp),
-                        ),
-                        const SizedBox(height: AppSpacing.xl),
-                      ],
-
-                      if (showDone) ...[
-                        _OpportunitySection(
-                          title: 'Completed',
-                          subtitle: 'Closed · Most recent first',
-                          emptyMessage: 'No completed requests yet.',
-                          icon: Icons.check_circle_outline_rounded,
-                          accent: semantic.success,
-                          badgeBackground: semantic.successContainer,
-                          badgeForeground: semantic.onSuccessContainer,
-                          items: sections.completed,
-                          provider: opportunitiesProvider,
-                          currentDate: currentDate,
-                          onEdit: (opp) => _openEditOpportunity(context, opp),
-                          onDelete: (opp) =>
-                              _confirmDeleteOpportunity(context, opp),
-                        ),
-                      ],
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 240),
+                        switchInCurve: Curves.easeOutCubic,
+                        switchOutCurve: Curves.easeInCubic,
+                        child: opportunities.isEmpty
+                            ? _EmptyBoardState(
+                                key: const ValueKey('empty-board'),
+                                onPostOpportunity: () =>
+                                    _openPostOpportunity(context),
+                              )
+                            : Column(
+                                key: ValueKey<OpportunityBoardFilter>(
+                                  _selectedFilter,
+                                ),
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  if (showUrgent) ...[
+                                    _OpportunitySection(
+                                      title: 'Urgent',
+                                      subtitle:
+                                          'Overdue · Oldest due date first',
+                                      emptyMessage:
+                                          'No overdue requests right now.',
+                                      icon: Icons.priority_high_rounded,
+                                      accent: semantic.critical,
+                                      badgeBackground:
+                                          semantic.criticalContainer,
+                                      badgeForeground:
+                                          semantic.onCriticalContainer,
+                                      items: sections.urgent,
+                                      provider: opportunitiesProvider,
+                                      currentDate: currentDate,
+                                      useTwoColumns: useTwoColumns,
+                                      isFiltered: _selectedFilter !=
+                                          OpportunityBoardFilter.all,
+                                      onPostOpportunity: () =>
+                                          _openPostOpportunity(context),
+                                      onResetFilter: () => _selectFilter(
+                                        OpportunityBoardFilter.all,
+                                      ),
+                                      onEdit: (opp) =>
+                                          _openEditOpportunity(context, opp),
+                                      onDelete: (opp) =>
+                                          _confirmDeleteOpportunity(
+                                        context,
+                                        opp,
+                                      ),
+                                    ),
+                                    const SizedBox(height: AppSpacing.xl),
+                                  ],
+                                  if (showToday) ...[
+                                    _OpportunitySection(
+                                      title: 'Needed Today',
+                                      subtitle: 'Due today · Earliest first',
+                                      emptyMessage: 'Nothing due today.',
+                                      icon: Icons.today_rounded,
+                                      accent: semantic.warning,
+                                      badgeBackground:
+                                          semantic.warningContainer,
+                                      badgeForeground:
+                                          semantic.onWarningContainer,
+                                      items: sections.neededToday,
+                                      provider: opportunitiesProvider,
+                                      currentDate: currentDate,
+                                      useTwoColumns: useTwoColumns,
+                                      isFiltered: _selectedFilter !=
+                                          OpportunityBoardFilter.all,
+                                      onPostOpportunity: () =>
+                                          _openPostOpportunity(context),
+                                      onResetFilter: () => _selectFilter(
+                                        OpportunityBoardFilter.all,
+                                      ),
+                                      onEdit: (opp) =>
+                                          _openEditOpportunity(context, opp),
+                                      onDelete: (opp) =>
+                                          _confirmDeleteOpportunity(
+                                        context,
+                                        opp,
+                                      ),
+                                    ),
+                                    const SizedBox(height: AppSpacing.xl),
+                                  ],
+                                  if (showUpcoming) ...[
+                                    _OpportunitySection(
+                                      title: 'Upcoming',
+                                      subtitle:
+                                          'Scheduled ahead · Soonest first',
+                                      emptyMessage:
+                                          'No upcoming requests scheduled.',
+                                      icon: Icons.upcoming_outlined,
+                                      accent: colors.primary,
+                                      badgeBackground: colors.primaryContainer,
+                                      badgeForeground:
+                                          colors.onPrimaryContainer,
+                                      items: sections.upcoming,
+                                      provider: opportunitiesProvider,
+                                      currentDate: currentDate,
+                                      useTwoColumns: useTwoColumns,
+                                      isFiltered: _selectedFilter !=
+                                          OpportunityBoardFilter.all,
+                                      onPostOpportunity: () =>
+                                          _openPostOpportunity(context),
+                                      onResetFilter: () => _selectFilter(
+                                        OpportunityBoardFilter.all,
+                                      ),
+                                      onEdit: (opp) =>
+                                          _openEditOpportunity(context, opp),
+                                      onDelete: (opp) =>
+                                          _confirmDeleteOpportunity(
+                                        context,
+                                        opp,
+                                      ),
+                                    ),
+                                    const SizedBox(height: AppSpacing.xl),
+                                  ],
+                                  if (showDone) ...[
+                                    _OpportunitySection(
+                                      title: 'Completed',
+                                      subtitle: 'Closed · Most recent first',
+                                      emptyMessage:
+                                          'No completed requests yet.',
+                                      icon: Icons.check_circle_outline_rounded,
+                                      accent: semantic.success,
+                                      badgeBackground:
+                                          semantic.successContainer,
+                                      badgeForeground:
+                                          semantic.onSuccessContainer,
+                                      items: sections.completed,
+                                      provider: opportunitiesProvider,
+                                      currentDate: currentDate,
+                                      useTwoColumns: useTwoColumns,
+                                      isFiltered: _selectedFilter !=
+                                          OpportunityBoardFilter.all,
+                                      onPostOpportunity: () =>
+                                          _openPostOpportunity(context),
+                                      onResetFilter: () => _selectFilter(
+                                        OpportunityBoardFilter.all,
+                                      ),
+                                      onEdit: (opp) =>
+                                          _openEditOpportunity(context, opp),
+                                      onDelete: (opp) =>
+                                          _confirmDeleteOpportunity(
+                                        context,
+                                        opp,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                      ),
                       const SizedBox(height: AppSpacing.xxl),
 
                       // Explicit bottom logout action
@@ -621,6 +716,7 @@ class _BoardScreenState extends State<BoardScreen> {
                     ],
                   ),
                 ),
+              ),
               ),
             );
           },
@@ -653,59 +749,66 @@ class _ResolvedProgressCard extends StatelessWidget {
     final progress = totalCount == 0
         ? 0.0
         : (completedCount / totalCount).clamp(0.0, 1.0);
-    final percent = (progress * 100).round();
 
     return Card(
       child: Padding(
         padding: AppSpacing.cardPadding,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
+        child: TweenAnimationBuilder<double>(
+          tween: Tween<double>(end: progress),
+          duration: const Duration(milliseconds: 320),
+          curve: Curves.easeOutCubic,
+          builder: (context, animatedProgress, _) {
+            final percent = (animatedProgress * 100).round();
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Icon(
-                  Icons.task_alt_rounded,
-                  size: 20,
-                  color: semantic.success,
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Text(
-                    'Resolved progress',
-                    style: textTheme.titleSmall?.copyWith(
-                      color: colors.onSurface,
-                      fontWeight: FontWeight.w700,
+                Row(
+                  children: [
+                    Icon(
+                      Icons.task_alt_rounded,
+                      size: 20,
+                      color: semantic.success,
                     ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        'Resolved progress',
+                        style: textTheme.titleSmall?.copyWith(
+                          color: colors.onSurface,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      '$percent%',
+                      style: textTheme.titleSmall?.copyWith(
+                        color: semantic.success,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                ClipRRect(
+                  borderRadius: AppRadii.borderPill,
+                  child: LinearProgressIndicator(
+                    value: animatedProgress,
+                    minHeight: 8,
+                    color: semantic.success,
+                    backgroundColor: colors.surfaceContainerHighest,
                   ),
                 ),
+                const SizedBox(height: AppSpacing.sm),
                 Text(
-                  '$percent%',
-                  style: textTheme.titleSmall?.copyWith(
-                    color: semantic.success,
-                    fontWeight: FontWeight.w800,
+                  '$completedCount of $totalCount resolved · '
+                  '$urgentCount urgent · $todayCount due today',
+                  style: textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
                   ),
                 ),
               ],
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            ClipRRect(
-              borderRadius: AppRadii.borderPill,
-              child: LinearProgressIndicator(
-                value: progress,
-                minHeight: 8,
-                color: semantic.success,
-                backgroundColor: colors.surfaceContainerHighest,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              '$completedCount of $totalCount resolved · '
-              '$urgentCount urgent · $todayCount due today',
-              style: textTheme.bodySmall?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
-            ),
-          ],
+            );
+          },
         ),
       ),
     );
@@ -804,6 +907,73 @@ class _BoardFilterChips extends StatelessWidget {
   }
 }
 
+class _EmptyBoardState extends StatelessWidget {
+  const _EmptyBoardState({
+    super.key,
+    required this.onPostOpportunity,
+  });
+
+  final VoidCallback onPostOpportunity;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final textTheme = theme.textTheme;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.xl,
+          vertical: AppSpacing.xxxl,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(
+                color: colors.primaryContainer,
+                borderRadius: AppRadii.borderXl,
+              ),
+              child: Icon(
+                Icons.volunteer_activism_outlined,
+                size: 32,
+                color: colors.onPrimaryContainer,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            Text(
+              'No volunteer opportunities yet',
+              textAlign: TextAlign.center,
+              style: textTheme.titleLarge?.copyWith(
+                color: colors.onSurface,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              'Publish your first prevention, readiness, or action request to '
+              'coordinate your local Volentra response team.',
+              textAlign: TextAlign.center,
+              style: textTheme.bodyMedium?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            FilledButton.icon(
+              onPressed: onPostOpportunity,
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Post first opportunity'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _OpportunitySection extends StatelessWidget {
   const _OpportunitySection({
     required this.title,
@@ -816,6 +986,10 @@ class _OpportunitySection extends StatelessWidget {
     required this.items,
     required this.provider,
     required this.currentDate,
+    required this.useTwoColumns,
+    required this.isFiltered,
+    required this.onPostOpportunity,
+    required this.onResetFilter,
     required this.onEdit,
     required this.onDelete,
   });
@@ -830,8 +1004,29 @@ class _OpportunitySection extends StatelessWidget {
   final List<Opportunity> items;
   final OpportunitiesProvider provider;
   final DateTime currentDate;
+  final bool useTwoColumns;
+  final bool isFiltered;
+  final VoidCallback onPostOpportunity;
+  final VoidCallback onResetFilter;
   final ValueChanged<Opportunity> onEdit;
   final ValueChanged<Opportunity> onDelete;
+
+  Widget _buildCard(Opportunity opportunity) {
+    return OpportunityCard(
+      opportunity: opportunity,
+      isCompleted: provider.isCompleted(opportunity.id),
+      requestStatus: provider.statusFor(opportunity),
+      participantContact: provider.contactFor(opportunity),
+      targetDate: opportunity.scheduledDate,
+      now: currentDate,
+      onTap: () => onEdit(opportunity),
+      onEdit: () => onEdit(opportunity),
+      onDelete: () => onDelete(opportunity),
+      onToggleCompleted: (checked) {
+        provider.toggleComplete(opportunity.id, checked);
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -897,21 +1092,69 @@ class _OpportunitySection extends StatelessWidget {
         const SizedBox(height: AppSpacing.md),
         if (items.isEmpty)
           Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.lg,
-              vertical: AppSpacing.md,
-            ),
+            padding: const EdgeInsets.all(AppSpacing.lg),
             decoration: BoxDecoration(
               color: colors.surfaceContainerLow,
               borderRadius: AppRadii.borderMd,
               border: Border.all(color: colors.outlineVariant),
             ),
-            child: Text(
-              emptyMessage,
-              style: textTheme.bodySmall?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(icon, size: 18, color: accent),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        emptyMessage,
+                        style: textTheme.bodyMedium?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (isFiltered) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  Wrap(
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.xs,
+                    children: [
+                      FilledButton.tonalIcon(
+                        onPressed: onPostOpportunity,
+                        icon: const Icon(Icons.add_rounded, size: 18),
+                        label: const Text('Add opportunity'),
+                      ),
+                      TextButton(
+                        onPressed: onResetFilter,
+                        child: const Text('Show all'),
+                      ),
+                    ],
+                  ),
+                ],
+              ],
             ),
+          )
+        else if (useTwoColumns)
+          Column(
+            children: [
+              for (var i = 0; i < items.length; i += 2) ...[
+                if (i > 0) const SizedBox(height: AppSpacing.md),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: _buildCard(items[i])),
+                    const SizedBox(width: AppSpacing.md),
+                    Expanded(
+                      child: i + 1 < items.length
+                          ? _buildCard(items[i + 1])
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                ),
+              ],
+            ],
           )
         else
           ListView.separated(
@@ -919,23 +1162,7 @@ class _OpportunitySection extends StatelessWidget {
             physics: const NeverScrollableScrollPhysics(),
             itemCount: items.length,
             separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
-            itemBuilder: (context, index) {
-              final opportunity = items[index];
-              return OpportunityCard(
-                opportunity: opportunity,
-                isCompleted: provider.isCompleted(opportunity.id),
-                requestStatus: provider.statusFor(opportunity),
-                participantContact: provider.contactFor(opportunity),
-                targetDate: opportunity.scheduledDate,
-                now: currentDate,
-                onTap: () => onEdit(opportunity),
-                onEdit: () => onEdit(opportunity),
-                onDelete: () => onDelete(opportunity),
-                onToggleCompleted: (checked) {
-                  provider.toggleComplete(opportunity.id, checked);
-                },
-              );
-            },
+            itemBuilder: (context, index) => _buildCard(items[index]),
           ),
       ],
     );

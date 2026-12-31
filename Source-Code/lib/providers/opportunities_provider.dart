@@ -207,6 +207,26 @@ class OpportunitiesProvider extends ChangeNotifier {
   /// Explicitly loads persisted JSON records for [userId].
   Future<void> loadForUser(String userId) => syncForUser(userId);
 
+  /// Re-reads persisted JSON records for the active user (used by
+  /// pull-to-refresh). When no user is signed in, simply notifies listeners.
+  Future<void> refresh() async {
+    final userId = _activeUserId;
+    if (userId == null) {
+      _safeNotify();
+      return;
+    }
+    try {
+      final prefs = await _getPrefs();
+      if (_disposed) return;
+      _restoreFromPrefs(prefs, userId);
+    } catch (_) {
+      // Keep current in-memory state on transient read failure.
+    } finally {
+      _isLoaded = true;
+      _safeNotify();
+    }
+  }
+
   /// Persists the active user's current records as JSON in [SharedPreferences].
   ///
   /// No-op when no user is currently signed in.
