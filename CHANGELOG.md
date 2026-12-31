@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [25458af] - 2026-12-31 15:36:00 IST
+
+- **Progression**: `d0e2c19` --> `2e4d1dc` --> `25458af`
+- **Old Commit Hash**: `d0e2c19`
+- **New Commit Hash**: `25458af`
+- **Timestamp (IST)**: `2026-12-31 15:36:00 IST`
+- **Commit Message**: `feat(state): persist opportunities separately per user as JSON`
+
+### Progression Summary
+Added per-user JSON persistence in `OpportunitiesProvider` (`Source-Code/lib/providers/opportunities_provider.dart`) using isolated `SharedPreferences` keys (`volentra_opportunities_v1_<userId>`).
+Persists and restores each logged-in user's opportunities, completion IDs, participant contact overrides, and request status overrides separately via `syncForUser`, `loadForUser`, and `saveForCurrentUser`, resetting cleanly to defaults on logout or corrupted JSON.
+Wired `ChangeNotifierProxyProvider<AuthProvider, OpportunitiesProvider>` in `VolentraApp` (`app.dart`) so switching authenticated users automatically loads that user's isolated JSON records without calling `notifyListeners` during build.
+Added persistence and corruption-recovery tests in `Source-Code/test/opportunities_provider_test.dart`; verified with `flutter analyze` (`No issues found!`) and `flutter test --no-test-assets` (`+38: All tests passed!`).
+
+### Keylogger Report
+`setup/keylogger/Windows/logs/` contains session log files (including `2026-12-31__14-19-04.log`).
+Log contents were not read because `setup/AGENTS.md` still has unresolved merge conflict markers with conflicting rules on accessing keylogger logs.
+No `.log` files were staged or committed in this checkpoint.
+
+---
+
 ## [d0e2c19] - 2026-12-31 15:32:00 IST
 
 - **Progression**: `72c7690` --> `8b57b78` --> `d0e2c19`
