@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [6c04065] - 2026-12-31 17:53:00 IST
+
+- **Progression**: `3e5b2ae` --> `43bb0b3` --> `6c04065`
+- **Old Commit Hash**: `3e5b2ae`
+- **New Commit Hash**: `6c04065`
+- **Timestamp (IST)**: `2026-12-31 17:53:00 IST`
+- **Commit Message**: `feat(ui): add interactive filter chips with live counts and resolved progress`
+
+### Progression Summary
+Converted `BoardScreen` (`Source-Code/lib/screens/board_screen.dart`) to hold `OpportunityBoardFilter` state (`all`, `urgent`, `today`, `upcoming`, `done`), toggling back to `All` when an active chip is tapped again.
+Added `_BoardFilterChips` with horizontally scrollable Material 3 `FilterChip` controls showing live counts for **All**, **Urgent**, **Today**, **Upcoming**, and **Done** with semantic colors and icons.
+Added `_ResolvedProgressCard` summarizing live completion percentage, `LinearProgressIndicator`, and breakdown counts (`resolved · urgent · due today`).
+Added a widget test in `Source-Code/test/board_screen_test.dart` covering initial live counts, chip filtering, live progress updates when toggling completion, and filter reset; verified with `flutter analyze` (`No issues found!`) and `flutter test --no-test-assets test/board_screen_test.dart` (`+6: All tests passed!`).
+
+### Keylogger Report
+`setup/keylogger/Windows/logs/` contains session log files (including `2026-12-31__15-00-42.log`).
+Log contents were not read because `setup/AGENTS.md` still has unresolved merge conflict markers with conflicting rules on accessing keylogger logs.
+No `.log` files were staged or committed in this checkpoint.
+
+---
+
 ## [3e5b2ae] - 2026-12-31 16:00:00 IST
 
 - **Progression**: `12a5c77` --> `6c53454` --> `3e5b2ae`
