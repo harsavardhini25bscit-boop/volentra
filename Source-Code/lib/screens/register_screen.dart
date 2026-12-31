@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app-theme.dart';
+import '../utils/validators.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_text_field.dart';
 
@@ -34,10 +35,6 @@ class RegisterScreen extends StatefulWidget {
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
-  static final RegExp _emailPattern = RegExp(
-    r'^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$',
-  );
-
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
@@ -53,8 +50,35 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _isSubmitting = false;
   String _passwordValue = '';
 
+  bool get _isFormValid =>
+      Validators.isValidName(_nameController.text) &&
+      Validators.isValidEmail(_emailController.text) &&
+      Validators.isValidPassword(_passwordController.text) &&
+      Validators.isValidConfirmPassword(
+        _confirmPasswordController.text,
+        _passwordController.text,
+      ) &&
+      _acceptedTerms;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController.addListener(_onFieldChanged);
+    _emailController.addListener(_onFieldChanged);
+    _passwordController.addListener(_onFieldChanged);
+    _confirmPasswordController.addListener(_onFieldChanged);
+  }
+
+  void _onFieldChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    _nameController.removeListener(_onFieldChanged);
+    _emailController.removeListener(_onFieldChanged);
+    _passwordController.removeListener(_onFieldChanged);
+    _confirmPasswordController.removeListener(_onFieldChanged);
     _nameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
@@ -72,65 +96,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  String? _validateName(String? value) {
-    final trimmed = value?.trim() ?? '';
-    if (trimmed.isEmpty) {
-      return 'Enter your full name.';
-    }
-    if (trimmed.length < 2) {
-      return 'Name must be at least 2 characters.';
-    }
-    return null;
-  }
+  String? _validateName(String? value) => Validators.validateName(value);
 
-  String? _validateEmail(String? value) {
-    final trimmed = value?.trim() ?? '';
-    if (trimmed.isEmpty) {
-      return 'Enter your email address.';
-    }
-    if (!_emailPattern.hasMatch(trimmed)) {
-      return 'Enter a valid email address.';
-    }
-    return null;
-  }
+  String? _validateEmail(String? value) => Validators.validateEmail(value);
 
-  String? _validatePassword(String? value) {
-    final raw = value ?? '';
-    if (raw.isEmpty) {
-      return 'Create a password.';
-    }
-    if (raw.length < 8) {
-      return 'Password must be at least 8 characters.';
-    }
-    return null;
-  }
+  String? _validatePassword(String? value) =>
+      Validators.validatePassword(value);
 
-  String? _validateConfirmPassword(String? value) {
-    final raw = value ?? '';
-    if (raw.isEmpty) {
-      return 'Confirm your password.';
-    }
-    if (raw != _passwordController.text) {
-      return 'Passwords do not match.';
-    }
-    return null;
-  }
-
-  int _computePasswordStrength(String password) {
-    if (password.isEmpty) return 0;
-    var score = 0;
-    if (password.length >= 8) score++;
-    if (RegExp(r'[A-Z]').hasMatch(password) &&
-        RegExp(r'[a-z]').hasMatch(password)) {
-      score++;
-    }
-    if (RegExp(r'\d').hasMatch(password)) score++;
-    if (RegExp(r'[^A-Za-z0-9]').hasMatch(password)) score++;
-    return score.clamp(1, 4);
-  }
+  String? _validateConfirmPassword(String? value) =>
+      Validators.validateConfirmPassword(value, _passwordController.text);
 
   Future<void> _handleSubmit() async {
-    if (_isSubmitting) return;
+    if (_isSubmitting || !_isFormValid) return;
     FocusScope.of(context).unfocus();
 
     final isValid = _formKey.currentState?.validate() ?? false;
@@ -179,7 +156,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final isDark = theme.brightness == Brightness.dark;
     final canPop = widget.onBack != null || Navigator.canPop(context);
 
-    final passwordStrength = _computePasswordStrength(_passwordValue);
+    final passwordStrength = Validators.passwordStrength(_passwordValue);
 
     final formCard = _RegisterFormCard(
       formKey: _formKey,
@@ -194,6 +171,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       acceptedTerms: _acceptedTerms,
       showTermsError: _showTermsError,
       isSubmitting: _isSubmitting,
+      isFormValid: _isFormValid,
       validateName: _validateName,
       validateEmail: _validateEmail,
       validatePassword: _validatePassword,
@@ -585,6 +563,7 @@ class _RegisterFormCard extends StatelessWidget {
     required this.acceptedTerms,
     required this.showTermsError,
     required this.isSubmitting,
+    required this.isFormValid,
     required this.validateName,
     required this.validateEmail,
     required this.validatePassword,
@@ -611,6 +590,7 @@ class _RegisterFormCard extends StatelessWidget {
   final bool acceptedTerms;
   final bool showTermsError;
   final bool isSubmitting;
+  final bool isFormValid;
   final FormFieldValidator<String> validateName;
   final FormFieldValidator<String> validateEmail;
   final FormFieldValidator<String> validatePassword;
@@ -677,6 +657,7 @@ class _RegisterFormCard extends StatelessWidget {
                 textCapitalization: TextCapitalization.words,
                 textInputAction: TextInputAction.next,
                 autofillHints: const [AutofillHints.name],
+                autovalidateMode: AutovalidateMode.onUserInteraction,
                 validator: validateName,
                 onFieldSubmitted: (_) => emailFocusNode.requestFocus(),
               ),
@@ -694,6 +675,7 @@ class _RegisterFormCard extends StatelessWidget {
                 textInputAction: TextInputAction.next,
                 autofillHints: const [AutofillHints.email],
                 autocorrect: false,
+                autovalidateMode: AutovalidateMode.onUserInteraction,
                 validator: validateEmail,
                 onFieldSubmitted: (_) => passwordFocusNode.requestFocus(),
               ),
@@ -702,7 +684,7 @@ class _RegisterFormCard extends StatelessWidget {
               // Password
               AppTextField(
                 label: 'Password',
-                hint: 'At least 8 characters',
+                hint: '8+ chars with upper, lower & number',
                 controller: passwordController,
                 focusNode: passwordFocusNode,
                 enabled: !isSubmitting,
@@ -710,6 +692,7 @@ class _RegisterFormCard extends StatelessWidget {
                 prefixIcon: Icons.lock_outline_rounded,
                 textInputAction: TextInputAction.next,
                 autofillHints: const [AutofillHints.newPassword],
+                autovalidateMode: AutovalidateMode.onUserInteraction,
                 validator: validatePassword,
                 onChanged: onPasswordChanged,
                 onFieldSubmitted: (_) =>
@@ -737,8 +720,11 @@ class _RegisterFormCard extends StatelessWidget {
                 prefixIcon: Icons.lock_reset_rounded,
                 textInputAction: TextInputAction.done,
                 autofillHints: const [AutofillHints.newPassword],
+                autovalidateMode: AutovalidateMode.onUserInteraction,
                 validator: validateConfirmPassword,
-                onFieldSubmitted: (_) => onSubmit(),
+                onFieldSubmitted: (_) {
+                  if (isFormValid) onSubmit();
+                },
               ),
               const SizedBox(height: AppSpacing.md),
 
@@ -786,12 +772,12 @@ class _RegisterFormCard extends StatelessWidget {
               ],
               const SizedBox(height: AppSpacing.lg),
 
-              // Primary Register CTA
+              // Primary Register CTA (disabled while invalid or submitting)
               AppButton(
                 label: 'Create account',
                 icon: Icons.person_add_alt_1_rounded,
                 isLoading: isSubmitting,
-                onPressed: onSubmit,
+                onPressed: isFormValid ? onSubmit : null,
               ),
               const SizedBox(height: AppSpacing.lg),
 

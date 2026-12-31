@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../theme/app-theme.dart';
+import '../utils/validators.dart';
 
 /// Responsive Material 3 login screen for Volentra with email and password
 /// validation, password visibility toggle, and navigation to registration.
@@ -36,10 +37,6 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  static final RegExp _emailPattern = RegExp(
-    r'^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$',
-  );
-
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
@@ -49,8 +46,25 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _rememberMe = true;
   bool _isSubmitting = false;
 
+  bool get _isFormValid =>
+      Validators.isValidEmail(_emailController.text) &&
+      Validators.isValidLoginPassword(_passwordController.text);
+
+  @override
+  void initState() {
+    super.initState();
+    _emailController.addListener(_onFieldChanged);
+    _passwordController.addListener(_onFieldChanged);
+  }
+
+  void _onFieldChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    _emailController.removeListener(_onFieldChanged);
+    _passwordController.removeListener(_onFieldChanged);
     _emailController.dispose();
     _passwordController.dispose();
     _passwordFocusNode.dispose();
@@ -64,30 +78,13 @@ class _LoginScreenState extends State<LoginScreen> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  String? _validateEmail(String? value) {
-    final trimmed = value?.trim() ?? '';
-    if (trimmed.isEmpty) {
-      return 'Enter your email address.';
-    }
-    if (!_emailPattern.hasMatch(trimmed)) {
-      return 'Enter a valid email address.';
-    }
-    return null;
-  }
+  String? _validateEmail(String? value) => Validators.validateEmail(value);
 
-  String? _validatePassword(String? value) {
-    final raw = value ?? '';
-    if (raw.isEmpty) {
-      return 'Enter your password.';
-    }
-    if (raw.length < 6) {
-      return 'Password must be at least 6 characters.';
-    }
-    return null;
-  }
+  String? _validatePassword(String? value) =>
+      Validators.validateLoginPassword(value);
 
   Future<void> _handleSubmit() async {
-    if (_isSubmitting) return;
+    if (_isSubmitting || !_isFormValid) return;
     FocusScope.of(context).unfocus();
 
     final isValid = _formKey.currentState?.validate() ?? false;
@@ -164,6 +161,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 obscurePassword: _obscurePassword,
                 rememberMe: _rememberMe,
                 isSubmitting: _isSubmitting,
+                isFormValid: _isFormValid,
                 showCompactHeader: !isWide,
                 validateEmail: _validateEmail,
                 validatePassword: _validatePassword,
@@ -475,6 +473,7 @@ class _LoginFormCard extends StatelessWidget {
     required this.obscurePassword,
     required this.rememberMe,
     required this.isSubmitting,
+    required this.isFormValid,
     required this.showCompactHeader,
     required this.validateEmail,
     required this.validatePassword,
@@ -496,6 +495,7 @@ class _LoginFormCard extends StatelessWidget {
   final bool obscurePassword;
   final bool rememberMe;
   final bool isSubmitting;
+  final bool isFormValid;
   final bool showCompactHeader;
   final FormFieldValidator<String> validateEmail;
   final FormFieldValidator<String> validatePassword;
@@ -604,6 +604,7 @@ class _LoginFormCard extends StatelessWidget {
                 autofillHints: const [AutofillHints.email],
                 autocorrect: false,
                 enableSuggestions: true,
+                autovalidateMode: AutovalidateMode.onUserInteraction,
                 validator: validateEmail,
                 onFieldSubmitted: (_) => passwordFocusNode.requestFocus(),
                 decoration: const InputDecoration(
@@ -622,8 +623,11 @@ class _LoginFormCard extends StatelessWidget {
                 obscureText: obscurePassword,
                 textInputAction: TextInputAction.done,
                 autofillHints: const [AutofillHints.password],
+                autovalidateMode: AutovalidateMode.onUserInteraction,
                 validator: validatePassword,
-                onFieldSubmitted: (_) => onSubmit(),
+                onFieldSubmitted: (_) {
+                  if (isFormValid) onSubmit();
+                },
                 decoration: InputDecoration(
                   labelText: 'Password',
                   hintText: 'Enter your password',
@@ -683,9 +687,9 @@ class _LoginFormCard extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.lg),
 
-              // Submit button
+              // Submit button (disabled while invalid or submitting)
               FilledButton(
-                onPressed: isSubmitting ? null : onSubmit,
+                onPressed: (!isSubmitting && isFormValid) ? onSubmit : null,
                 child: isSubmitting
                     ? SizedBox(
                         width: 20,
