@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [8475b10] - 2026-12-31 15:16:00 IST
+
+- **Progression**: `ad81ed4` --> `21bf501` --> `8475b10`
+- **Old Commit Hash**: `ad81ed4`
+- **New Commit Hash**: `8475b10`
+- **Timestamp (IST)**: `2026-12-31 15:16:00 IST`
+- **Commit Message**: `feat(ui): display opportunities with ListView.separated and add FAB to post`
+
+### Progression Summary
+Updated `BoardScreen` (`Source-Code/lib/screens/board_screen.dart`) to a `StatefulWidget` displaying volunteer opportunities via `ListView.separated` with reusable `OpportunityCard` items, live completion toggling, and dynamic summary metrics (`Opportunities`, `Action Phase`, `Completed`).
+Added a `FloatingActionButton.extended` (`Post opportunity`) that navigates to the new `PostOpportunityScreen` and prepends newly created opportunities to the board list with confirmation feedback.
+Created `PostOpportunityScreen` (`Source-Code/lib/screens/post_opportunity_screen.dart`) with phase/urgency selectors, validated `AppTextField` inputs, date picker, and `AppButton` submission; registered `/opportunities/new` in `AppRoutes` (`app-routes.dart`).
+Expanded `board_screen_test.dart` to verify `ListView.separated` rendering, completion toggling, and FAB navigation; verified with `flutter analyze` (`No issues found!` on changed files) and `flutter test --no-test-assets` (`+29: All tests passed!`).
+
+### Keylogger Report
+`setup/keylogger/Windows/logs/` contains session log files (including `2026-12-31__14-19-04.log`).
+Log contents were not read because `setup/AGENTS.md` still has unresolved merge conflict markers with conflicting rules on accessing keylogger logs.
+No `.log` files were staged or committed in this checkpoint.
+
+---
+
 ## [ad81ed4] - 2026-12-31 15:10:00 IST
 
 - **Progression**: `7140ef2` --> `60d1620` --> `ad81ed4`
