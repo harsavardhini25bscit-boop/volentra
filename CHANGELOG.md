@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [5334e0d] - 2026-12-31 14:40:00 IST
+
+- **Progression**: `1a14d0f` --> `588457f` --> `5334e0d`
+- **Old Commit Hash**: `1a14d0f`
+- **New Commit Hash**: `5334e0d`
+- **Timestamp (IST)**: `2026-12-31 14:40:00 IST`
+- **Commit Message**: `feat(auth): add form validators, inline errors, and disabled invalid submit`
+
+### Progression Summary
+Added `Source-Code/lib/utils/validators.dart` (`Validators`) with reusable checks for name, email, registration password (length, uppercase, lowercase, digit), login password, confirm password matching, password strength scoring, and boolean validity helpers.
+Wired `Validators` into `LoginScreen` and `RegisterScreen` with `AutovalidateMode.onUserInteraction` for immediate inline errors and live form-validity tracking that disables submit buttons until inputs are valid (and terms accepted on registration).
+Added unit tests in `Source-Code/test/validators_test.dart` covering all validator functions and edge cases.
+Verified with `flutter analyze` (`No issues found!`) and `flutter test test/validators_test.dart` (`+9: All tests passed!`).
+
+### Keylogger Report
+`setup/keylogger/Windows/logs/` contains session log files (including `2026-12-31__14-19-04.log`).
+Log contents were not read because `setup/AGENTS.md` still has unresolved merge conflict markers with conflicting rules on accessing keylogger logs.
+No `.log` files were staged or committed in this checkpoint.
+
+---
+
 ## [1a14d0f] - 2026-12-31 14:37:00 IST
 
 - **Progression**: `b24d815` --> `62dd963` --> `1a14d0f`
