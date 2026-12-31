@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [7140ef2] - 2026-12-31 14:56:00 IST
+
+- **Progression**: `269a13e` --> `a45e003` --> `7140ef2`
+- **Old Commit Hash**: `269a13e`
+- **New Commit Hash**: `7140ef2`
+- **Timestamp (IST)**: `2026-12-31 14:56:00 IST`
+- **Commit Message**: `feat(models): add immutable Opportunity model and 6 sample opportunities`
+
+### Progression Summary
+Added `Source-Code/lib/models/opportunity_model.dart` with immutable `Opportunity`, `OpportunityPhase` (`prevention`, `readiness`, `action`), and `OpportunityUrgency` (`standard`, `elevated`, `critical`) types.
+Implemented strict JSON serialization (`toJson` / `fromJson`), UTC date normalization, unmodifiable `requiredSkills` lists, value equality, `copyWith`, and `spotsRemaining` / `isFull` getters.
+Seeded `SampleOpportunities.all` with 6 disaster-management volunteer opportunities (2 prevention, 2 readiness, 2 action) plus a `byPhase` filter helper.
+Added unit tests in `Source-Code/test/opportunity_model_test.dart`; verified with `flutter analyze` (`No issues found!`) and `flutter test --no-test-assets test/opportunity_model_test.dart` (`+5: All tests passed!`).
+
+### Keylogger Report
+`setup/keylogger/Windows/logs/` contains session log files (including `2026-12-31__14-19-04.log`).
+Log contents were not read because `setup/AGENTS.md` still has unresolved merge conflict markers with conflicting rules on accessing keylogger logs.
+No `.log` files were staged or committed in this checkpoint.
+
+---
+
 ## [269a13e] - 2026-12-31 14:52:00 IST
 
 - **Progression**: `e0cf5ba` --> `f7fa866` --> `269a13e`
