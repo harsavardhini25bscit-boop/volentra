@@ -37,6 +37,9 @@ class BoardScreen extends StatefulWidget {
 class _BoardScreenState extends State<BoardScreen> {
   late final List<Opportunity> _opportunities;
   final Set<String> _completedIds = <String>{};
+  final Map<String, String> _contactOverrides = <String, String>{};
+  final Map<String, OpportunityRequestStatus> _statusOverrides =
+      <String, OpportunityRequestStatus>{};
 
   @override
   void initState() {
@@ -105,6 +108,8 @@ class _BoardScreenState extends State<BoardScreen> {
     if (_completedIds.contains(opportunity.id)) {
       return OpportunityRequestStatus.completed;
     }
+    final override = _statusOverrides[opportunity.id];
+    if (override != null) return override;
     if (opportunity.urgency == OpportunityUrgency.critical) {
       return OpportunityRequestStatus.assigned;
     }
@@ -115,13 +120,21 @@ class _BoardScreenState extends State<BoardScreen> {
   }
 
   Future<void> _openPostOpportunity() async {
-    final created = await Navigator.of(context).push<Opportunity>(
-      MaterialPageRoute<Opportunity>(
+    final posted = await Navigator.of(context).push<PostedOpportunity>(
+      MaterialPageRoute<PostedOpportunity>(
         builder: (_) => const PostOpportunityScreen(),
       ),
     );
-    if (created == null || !mounted) return;
-    setState(() => _opportunities.insert(0, created));
+    if (posted == null || !mounted) return;
+    final created = posted.opportunity;
+    setState(() {
+      _opportunities.insert(0, created);
+      _contactOverrides[created.id] = posted.participantContact;
+      _statusOverrides[created.id] = posted.requestStatus;
+      if (posted.requestStatus == OpportunityRequestStatus.completed) {
+        _completedIds.add(created.id);
+      }
+    });
     ScaffoldMessenger.maybeOf(context)
       ?..hideCurrentSnackBar()
       ..showSnackBar(
@@ -389,7 +402,9 @@ class _BoardScreenState extends State<BoardScreen> {
                             opportunity: opportunity,
                             isCompleted: isCompleted,
                             requestStatus: _statusFor(opportunity),
-                            participantContact: opportunity.organization,
+                            participantContact:
+                                _contactOverrides[opportunity.id] ??
+                                    opportunity.organization,
                             targetDate: opportunity.scheduledDate,
                             onToggleCompleted: (checked) {
                               setState(() {
