@@ -8,7 +8,7 @@ import 'screens/auth_gate.dart';
 import 'theme/app-theme.dart';
 
 /// Root Volentra application widget configured with persistent startup
-/// authentication, [OpportunitiesProvider] state management, Material 3
+/// authentication, user-scoped [OpportunitiesProvider] persistence, Material 3
 /// civic-response theming, and named routing.
 class VolentraApp extends StatelessWidget {
   const VolentraApp({
@@ -38,8 +38,13 @@ class VolentraApp extends StatelessWidget {
             value: opportunitiesProvider!,
           )
         else
-          ChangeNotifierProvider<OpportunitiesProvider>(
+          ChangeNotifierProxyProvider<AuthProvider, OpportunitiesProvider>(
             create: (_) => OpportunitiesProvider(),
+            update: (_, auth, opportunities) {
+              final provider = opportunities ?? OpportunitiesProvider();
+              provider.syncForUser(auth.currentUser?.id);
+              return provider;
+            },
           ),
       ],
       child: MaterialApp(

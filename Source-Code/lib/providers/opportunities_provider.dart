@@ -1,24 +1,39 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/opportunity_model.dart';
 import '../widgets/opportunity_card.dart';
 
 /// State manager for Volentra volunteer opportunities, exposing validated
-/// creation with guaranteed unique IDs, completion tracking, and per-item
-/// contact/status metadata via [ChangeNotifier].
+/// creation with guaranteed unique IDs, completion tracking, per-item
+/// contact/status metadata, and user-specific JSON persistence via
+/// [SharedPreferences].
 class OpportunitiesProvider extends ChangeNotifier {
   OpportunitiesProvider({
     List<Opportunity>? initialOpportunities,
     this.now,
-  }) : _opportunities = List<Opportunity>.of(
+    this._preferences,
+  })  : _defaultOpportunities = List<Opportunity>.unmodifiable(
+          initialOpportunities ?? SampleOpportunities.all,
+        ),
+        _opportunities = List<Opportunity>.of(
           initialOpportunities ?? SampleOpportunities.all,
         );
+
+  /// Key prefix isolating persisted opportunity records per authenticated user.
+  static const String storageKeyPrefix = 'volentra_opportunities_v1_';
+
+  /// Returns the unique [SharedPreferences] key for [userId].
+  static String storageKeyForUser(String userId) => '$storageKeyPrefix$userId';
 
   /// Optional clock override for deterministic date validation in tests.
   final DateTime? now;
 
+  final List<Opportunity> _defaultOpportunities;
   final List<Opportunity> _opportunities;
   final Set<String> _completedIds = <String>{};
   final Map<String, String> _contactOverrides = <String, String>{};
@@ -26,8 +41,19 @@ class OpportunitiesProvider extends ChangeNotifier {
       <String, OpportunityRequestStatus>{};
   final Random _random = Random();
 
+  SharedPreferences? _preferences;
+  String? _activeUserId;
+  bool _isLoaded = false;
+  int _syncToken = 0;
   int _idCounter = 0;
   String? _errorMessage;
+  bool _disposed = false;
+
+  /// Currently loaded user ID, or `null` when signed out.
+  String? get activeUserId => _activeUserId;
+
+  /// Whether the active user's persisted records have finished loading.
+  bool get isLoaded => _isLoaded;
 
   /// Unmodifiable list of current volunteer opportunities (newest first).
   List<Opportunity> get opportunities =>
@@ -73,8 +99,72 @@ class OpportunitiesProvider extends ChangeNotifier {
     return DateTime(reference.year, reference.month, reference.day);
   }
 
+  Future<SharedPreferences> _getPrefs() async {
+    return _preferences ??= await SharedPreferences.getInstance();
+  }
+
+  /// Synchronizes loaded records whenever the authenticated user changes.
+  ///
+  /// Safe to call from `ChangeNotifierProxyProvider.update` because it never
+  /// invokes [notifyListeners] synchronously.
+  Future<void> syncForUser(String? userId) async {
+    final normalizedId =
+        (userId != null && userId.trim().isNotEmpty) ? userId.trim() : null;
+    if (_activeUserId == normalizedId && _isLoaded) return;
+
+    final token = ++_syncToken;
+    _activeUserId = normalizedId;
+    _isLoaded = false;
+
+    if (normalizedId == null) {
+      await Future<void>.microtask(() {});
+      if (_disposed || token != _syncToken) return;
+      _resetToDefaults();
+      _isLoaded = true;
+      _safeNotify();
+      return;
+    }
+
+    try {
+      final prefs = await _getPrefs();
+      if (_disposed || token != _syncToken) return;
+      _restoreFromPrefs(prefs, normalizedId);
+    } catch (_) {
+      if (_disposed || token != _syncToken) return;
+      _resetToDefaults();
+    } finally {
+      if (!_disposed && token == _syncToken) {
+        _isLoaded = true;
+        _safeNotify();
+      }
+    }
+  }
+
+  /// Explicitly loads persisted JSON records for [userId].
+  Future<void> loadForUser(String userId) => syncForUser(userId);
+
+  /// Persists the active user's current records as JSON in [SharedPreferences].
+  ///
+  /// No-op when no user is currently signed in.
+  Future<void> saveForCurrentUser() async {
+    final userId = _activeUserId;
+    if (userId == null) return;
+    final prefs = await _getPrefs();
+    final payload = <String, dynamic>{
+      'opportunities': _opportunities
+          .map((opportunity) => opportunity.toJson())
+          .toList(growable: false),
+      'completedIds': _completedIds.toList(growable: false),
+      'contactOverrides': Map<String, String>.from(_contactOverrides),
+      'statusOverrides': _statusOverrides.map(
+        (key, status) => MapEntry<String, String>(key, status.name),
+      ),
+    };
+    await prefs.setString(storageKeyForUser(userId), jsonEncode(payload));
+  }
+
   /// Validates fields, generates a unique ID, prepends the new [Opportunity],
-  /// and notifies listeners.
+  /// persists the active user's JSON record if signed in, and notifies listeners.
   ///
   /// Returns the created [Opportunity] on success, or `null` with
   /// [errorMessage] populated if validation fails.
@@ -161,17 +251,20 @@ class OpportunitiesProvider extends ChangeNotifier {
     if (requestStatus == OpportunityRequestStatus.completed) {
       _completedIds.add(id);
     }
-    notifyListeners();
+    unawaited(saveForCurrentUser());
+    _safeNotify();
     return created;
   }
 
-  /// Updates the completion state of an opportunity by ID.
+  /// Updates the completion state of an opportunity by ID and persists changes
+  /// for the active user.
   void toggleCompleted(String opportunityId, bool completed) {
     final changed = completed
         ? _completedIds.add(opportunityId)
         : _completedIds.remove(opportunityId);
     if (changed) {
-      notifyListeners();
+      unawaited(saveForCurrentUser());
+      _safeNotify();
     }
   }
 
@@ -179,12 +272,112 @@ class OpportunitiesProvider extends ChangeNotifier {
   void clearError() {
     if (_errorMessage == null) return;
     _errorMessage = null;
-    notifyListeners();
+    _safeNotify();
+  }
+
+  void _resetToDefaults() {
+    _opportunities
+      ..clear()
+      ..addAll(_defaultOpportunities);
+    _completedIds.clear();
+    _contactOverrides.clear();
+    _statusOverrides.clear();
+    _errorMessage = null;
+  }
+
+  void _restoreFromPrefs(SharedPreferences prefs, String userId) {
+    final raw = prefs.getString(storageKeyForUser(userId));
+    if (raw == null || raw.isEmpty) {
+      _resetToDefaults();
+      return;
+    }
+
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map<String, dynamic>) {
+        _resetToDefaults();
+        return;
+      }
+
+      final oppListRaw = decoded['opportunities'];
+      if (oppListRaw is! List) {
+        _resetToDefaults();
+        return;
+      }
+
+      final restoredOpportunities = <Opportunity>[];
+      for (final item in oppListRaw) {
+        if (item is Map<String, dynamic>) {
+          restoredOpportunities.add(Opportunity.fromJson(item));
+        }
+      }
+
+      final completedRaw = decoded['completedIds'];
+      final restoredCompleted = <String>{};
+      if (completedRaw is List) {
+        for (final id in completedRaw) {
+          if (id is String) restoredCompleted.add(id);
+        }
+      }
+
+      final contactsRaw = decoded['contactOverrides'];
+      final restoredContacts = <String, String>{};
+      if (contactsRaw is Map) {
+        for (final entry in contactsRaw.entries) {
+          if (entry.key is String && entry.value is String) {
+            restoredContacts[entry.key as String] = entry.value as String;
+          }
+        }
+      }
+
+      final statusesRaw = decoded['statusOverrides'];
+      final restoredStatuses = <String, OpportunityRequestStatus>{};
+      if (statusesRaw is Map) {
+        for (final entry in statusesRaw.entries) {
+          if (entry.key is String && entry.value is String) {
+            final parsed = _parseRequestStatus(entry.value as String);
+            if (parsed != null) {
+              restoredStatuses[entry.key as String] = parsed;
+            }
+          }
+        }
+      }
+
+      _opportunities
+        ..clear()
+        ..addAll(restoredOpportunities);
+      _completedIds
+        ..clear()
+        ..addAll(restoredCompleted);
+      _contactOverrides
+        ..clear()
+        ..addAll(restoredContacts);
+      _statusOverrides
+        ..clear()
+        ..addAll(restoredStatuses);
+      _errorMessage = null;
+    } catch (_) {
+      _resetToDefaults();
+    }
+  }
+
+  OpportunityRequestStatus? _parseRequestStatus(String value) {
+    final normalized = value.trim().toLowerCase();
+    for (final status in OpportunityRequestStatus.values) {
+      if (status.name == normalized) return status;
+    }
+    return null;
   }
 
   void _setError(String message) {
     _errorMessage = message;
-    notifyListeners();
+    _safeNotify();
+  }
+
+  void _safeNotify() {
+    if (!_disposed) {
+      notifyListeners();
+    }
   }
 
   String _generateUniqueId() {
@@ -198,5 +391,11 @@ class OpportunitiesProvider extends ChangeNotifier {
         return candidate;
       }
     }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 }
