@@ -190,4 +190,88 @@ void main() {
     expect(find.byType(PostOpportunityScreen), findsNothing);
     expect(didReturnNull, isTrue);
   });
+
+  testWidgets('prefills fields in edit mode, preserves ID, and confirms delete',
+      (tester) async {
+    final existing = SampleOpportunities.all.first;
+    PostedOpportunity? saved;
+    var deleted = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: ElevatedButton(
+                onPressed: () async {
+                  saved = await Navigator.of(context).push<PostedOpportunity>(
+                    MaterialPageRoute<PostedOpportunity>(
+                      builder: (_) => PostOpportunityScreen(
+                        initialOpportunity: existing,
+                        initialParticipantContact: 'Kiran · +91 98765 00001',
+                        initialRequestStatus: OpportunityRequestStatus.assigned,
+                        onDelete: () => deleted = true,
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('Edit'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit Opportunity'), findsOneWidget);
+    expect(find.text(existing.title), findsOneWidget);
+    expect(find.text(existing.location), findsOneWidget);
+    expect(find.text('Kiran · +91 98765 00001'), findsOneWidget);
+    expect(find.text(existing.summary), findsOneWidget);
+    expect(find.text('Save changes'), findsOneWidget);
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Title'),
+      'Updated risk audit',
+    );
+    await tester.ensureVisible(find.text('Save changes'));
+    await tester.tap(find.text('Save changes'));
+    await tester.pumpAndSettle();
+
+    expect(saved, isNotNull);
+    expect(saved!.opportunity.id, existing.id);
+    expect(saved!.opportunity.title, 'Updated risk audit');
+    expect(saved!.participantContact, 'Kiran · +91 98765 00001');
+    expect(saved!.requestStatus, OpportunityRequestStatus.assigned);
+
+    // Re-open in edit mode and confirm delete dialog cancel -> confirm.
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Delete opportunity'));
+    await tester.pumpAndSettle();
+    expect(find.text('Delete opportunity?'), findsOneWidget);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Cancel'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(deleted, isFalse);
+
+    await tester.tap(find.byTooltip('Delete opportunity'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Delete'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(deleted, isTrue);
+  });
 }

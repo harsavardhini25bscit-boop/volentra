@@ -172,4 +172,79 @@ void main() {
     expect(provider.totalCount, 6);
     expect(provider.completedCount, 0);
   });
+
+  test('updateOpportunity edits existing record, validates, and persists',
+      () async {
+    final provider = OpportunitiesProvider(now: DateTime(2026, 12, 31));
+    await provider.loadForUser('usr_edit');
+
+    final original = provider.opportunities.first;
+    final invalid = provider.updateOpportunity(
+      id: original.id,
+      title: 'No',
+      phase: original.phase,
+      location: original.location,
+      participantContact: 'Asha · 123',
+      notes: 'Notes',
+    );
+    expect(invalid, isNull);
+    expect(provider.errorMessage, isNotNull);
+
+    final missing = provider.updateOpportunity(
+      id: 'missing_id',
+      title: 'Valid title',
+      phase: OpportunityPhase.action,
+      location: 'Zone 1',
+      participantContact: 'Asha · 123',
+      notes: 'Notes',
+    );
+    expect(missing, isNull);
+    expect(provider.errorMessage, contains('not found'));
+
+    final updated = provider.updateOpportunity(
+      id: original.id,
+      title: 'Updated drain audit',
+      phase: OpportunityPhase.action,
+      location: 'Ward 9',
+      participantContact: 'Priya · +91 90000 00000',
+      notes: 'Bring headlamps.',
+      requestStatus: OpportunityRequestStatus.closed,
+      volunteersNeeded: 12,
+    );
+    expect(updated, isNotNull);
+    expect(updated!.id, original.id);
+    expect(updated.title, 'Updated drain audit');
+    expect(provider.contactFor(updated), 'Priya · +91 90000 00000');
+    expect(provider.statusFor(updated), OpportunityRequestStatus.closed);
+    expect(provider.isCompleted(updated.id), isTrue);
+
+    await provider.saveForCurrentUser();
+
+    final restored = OpportunitiesProvider(now: DateTime(2026, 12, 31));
+    await restored.loadForUser('usr_edit');
+    final match = restored.opportunities.firstWhere((o) => o.id == original.id);
+    expect(match.title, 'Updated drain audit');
+    expect(restored.contactFor(match), 'Priya · +91 90000 00000');
+    expect(restored.isCompleted(match.id), isTrue);
+  });
+
+  test('deleteOpportunity removes record, clears metadata, and persists',
+      () async {
+    final provider = OpportunitiesProvider(now: DateTime(2026, 12, 31));
+    await provider.loadForUser('usr_del');
+
+    final target = provider.opportunities.first;
+    provider.toggleComplete(target.id, true);
+    expect(provider.deleteOpportunity('does_not_exist'), isFalse);
+
+    expect(provider.deleteOpportunity(target.id), isTrue);
+    expect(provider.totalCount, 5);
+    expect(provider.isCompleted(target.id), isFalse);
+    await provider.saveForCurrentUser();
+
+    final restored = OpportunitiesProvider(now: DateTime(2026, 12, 31));
+    await restored.loadForUser('usr_del');
+    expect(restored.totalCount, 5);
+    expect(restored.opportunities.any((o) => o.id == target.id), isFalse);
+  });
 }

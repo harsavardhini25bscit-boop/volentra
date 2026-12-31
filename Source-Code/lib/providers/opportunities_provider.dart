@@ -180,6 +180,170 @@ class OpportunitiesProvider extends ChangeNotifier {
     OpportunityUrgency? urgency,
     Iterable<String> requiredSkills = const ['General support'],
   }) {
+    final validated = _validateOpportunityInput(
+      title: title,
+      location: location,
+      participantContact: participantContact,
+      notes: notes,
+      volunteersNeeded: volunteersNeeded,
+      neededByDate: neededByDate,
+      allowPastDate: false,
+    );
+    if (validated == null) return null;
+
+    final resolvedUrgency = urgency ??
+        switch (phase) {
+          OpportunityPhase.action => OpportunityUrgency.critical,
+          OpportunityPhase.readiness => OpportunityUrgency.elevated,
+          OpportunityPhase.prevention => OpportunityUrgency.standard,
+        };
+
+    final id = _generateUniqueId();
+    final isDone = requestStatus == OpportunityRequestStatus.completed ||
+        requestStatus == OpportunityRequestStatus.closed;
+    final created = Opportunity(
+      id: id,
+      title: validated.title,
+      summary: validated.notes,
+      organization: validated.contact,
+      location: validated.location,
+      phase: phase,
+      urgency: resolvedUrgency,
+      scheduledDate: validated.neededByDate,
+      volunteersNeeded: volunteersNeeded,
+      volunteersJoined: isDone ? volunteersNeeded : 0,
+      requiredSkills: requiredSkills,
+    );
+
+    _errorMessage = null;
+    _opportunities.insert(0, created);
+    _contactOverrides[id] = validated.contact;
+    _statusOverrides[id] =
+        isDone ? OpportunityRequestStatus.closed : requestStatus;
+    if (isDone) {
+      _completedIds.add(id);
+    }
+    unawaited(saveForCurrentUser());
+    _safeNotify();
+    return created;
+  }
+
+  /// Updates an existing opportunity by [id], preserving its unique ID,
+  /// validating fields, persisting for the active user, and notifying listeners.
+  ///
+  /// Returns the updated [Opportunity] on success, or `null` with
+  /// [errorMessage] populated if validation fails or [id] is not found.
+  Opportunity? updateOpportunity({
+    required String id,
+    required String title,
+    required OpportunityPhase phase,
+    required String location,
+    required String participantContact,
+    required String notes,
+    OpportunityRequestStatus requestStatus = OpportunityRequestStatus.open,
+    int volunteersNeeded = 6,
+    DateTime? neededByDate,
+    OpportunityUrgency? urgency,
+    Iterable<String>? requiredSkills,
+  }) {
+    final index = _opportunities.indexWhere((opp) => opp.id == id);
+    if (index == -1) {
+      _setError('Opportunity not found.');
+      return null;
+    }
+
+    final existing = _opportunities[index];
+    final existingLocal = existing.scheduledDate.toLocal();
+    final existingDay = DateTime(
+      existingLocal.year,
+      existingLocal.month,
+      existingLocal.day,
+    );
+    final candidateDay = neededByDate != null
+        ? DateTime(neededByDate.year, neededByDate.month, neededByDate.day)
+        : existingDay;
+
+    final validated = _validateOpportunityInput(
+      title: title,
+      location: location,
+      participantContact: participantContact,
+      notes: notes,
+      volunteersNeeded: volunteersNeeded,
+      neededByDate: neededByDate ?? existing.scheduledDate,
+      allowPastDate: candidateDay == existingDay,
+    );
+    if (validated == null) return null;
+
+    final resolvedUrgency = urgency ??
+        switch (phase) {
+          OpportunityPhase.action => OpportunityUrgency.critical,
+          OpportunityPhase.readiness => OpportunityUrgency.elevated,
+          OpportunityPhase.prevention => OpportunityUrgency.standard,
+        };
+
+    final isDone = requestStatus == OpportunityRequestStatus.completed ||
+        requestStatus == OpportunityRequestStatus.closed;
+    final updated = existing.copyWith(
+      title: validated.title,
+      summary: validated.notes,
+      organization: validated.contact,
+      location: validated.location,
+      phase: phase,
+      urgency: resolvedUrgency,
+      scheduledDate: validated.neededByDate,
+      volunteersNeeded: volunteersNeeded,
+      volunteersJoined: isDone
+          ? volunteersNeeded
+          : existing.volunteersJoined.clamp(0, volunteersNeeded),
+      requiredSkills: requiredSkills ?? existing.requiredSkills,
+    );
+
+    _errorMessage = null;
+    _opportunities[index] = updated;
+    _contactOverrides[id] = validated.contact;
+    _statusOverrides[id] =
+        isDone ? OpportunityRequestStatus.closed : requestStatus;
+    if (isDone) {
+      _completedIds.add(id);
+    } else {
+      _completedIds.remove(id);
+    }
+    unawaited(saveForCurrentUser());
+    _safeNotify();
+    return updated;
+  }
+
+  /// Deletes an opportunity and all associated local metadata by [opportunityId].
+  ///
+  /// Returns `true` when an entry was removed and persisted.
+  bool deleteOpportunity(String opportunityId) {
+    final index = _opportunities.indexWhere((opp) => opp.id == opportunityId);
+    if (index == -1) return false;
+
+    _opportunities.removeAt(index);
+    _completedIds.remove(opportunityId);
+    _contactOverrides.remove(opportunityId);
+    _statusOverrides.remove(opportunityId);
+    unawaited(saveForCurrentUser());
+    _safeNotify();
+    return true;
+  }
+
+  ({
+    String title,
+    String location,
+    String contact,
+    String notes,
+    DateTime neededByDate,
+  })? _validateOpportunityInput({
+    required String title,
+    required String location,
+    required String participantContact,
+    required String notes,
+    required int volunteersNeeded,
+    required DateTime? neededByDate,
+    required bool allowPastDate,
+  }) {
     final trimmedTitle = title.trim();
     final trimmedLocation = location.trim();
     final trimmedContact = participantContact.trim();
@@ -215,47 +379,18 @@ class OpportunitiesProvider extends ChangeNotifier {
       resolvedDate.month,
       resolvedDate.day,
     );
-    if (normalizedDay.isBefore(today)) {
+    if (!allowPastDate && normalizedDay.isBefore(today)) {
       _setError('Needed by date cannot be in the past.');
       return null;
     }
 
-    final resolvedUrgency = urgency ??
-        switch (phase) {
-          OpportunityPhase.action => OpportunityUrgency.critical,
-          OpportunityPhase.readiness => OpportunityUrgency.elevated,
-          OpportunityPhase.prevention => OpportunityUrgency.standard,
-        };
-
-    final id = _generateUniqueId();
-    final created = Opportunity(
-      id: id,
+    return (
       title: trimmedTitle,
-      summary: trimmedNotes,
-      organization: trimmedContact,
       location: trimmedLocation,
-      phase: phase,
-      urgency: resolvedUrgency,
-      scheduledDate: resolvedDate,
-      volunteersNeeded: volunteersNeeded,
-      volunteersJoined: requestStatus == OpportunityRequestStatus.completed
-          ? volunteersNeeded
-          : 0,
-      requiredSkills: requiredSkills,
+      contact: trimmedContact,
+      notes: trimmedNotes,
+      neededByDate: resolvedDate,
     );
-
-    _errorMessage = null;
-    _opportunities.insert(0, created);
-    _contactOverrides[id] = trimmedContact;
-    _statusOverrides[id] = requestStatus;
-    if (requestStatus == OpportunityRequestStatus.completed ||
-        requestStatus == OpportunityRequestStatus.closed) {
-      _completedIds.add(id);
-      _statusOverrides[id] = OpportunityRequestStatus.closed;
-    }
-    unawaited(saveForCurrentUser());
-    _safeNotify();
-    return created;
   }
 
   /// Toggles an opportunity's completion state and automatically updates its

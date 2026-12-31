@@ -165,4 +165,67 @@ void main() {
     expect(find.byType(PostOpportunityScreen), findsOneWidget);
     expect(find.text('Post Opportunity'), findsOneWidget);
   });
+
+  testWidgets('edits an opportunity and deletes only after confirmation', (
+    tester,
+  ) async {
+    final samples = SampleOpportunities.all;
+    final firstTitle = samples.first.title;
+
+    await tester.pumpWidget(
+      await wrapWithProviders(
+        child: BoardScreen(now: DateTime(2026, 12, 31, 14, 30)),
+      ),
+    );
+
+    // Open edit mode from first card's edit icon.
+    final firstEdit = find.descendant(
+      of: find.byType(OpportunityCard).first,
+      matching: find.byTooltip('Edit opportunity'),
+    );
+    await tester.ensureVisible(firstEdit);
+    await tester.tap(firstEdit);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit Opportunity'), findsOneWidget);
+    expect(find.text(firstTitle), findsOneWidget);
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Title'),
+      'Renamed drainage audit',
+    );
+    await tester.ensureVisible(find.text('Save changes'));
+    await tester.tap(find.text('Save changes'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Renamed drainage audit'), findsOneWidget);
+
+    // Trigger delete dialog -> Cancel keeps the item.
+    final firstDelete = find.descendant(
+      of: find.byType(OpportunityCard).first,
+      matching: find.byTooltip('Delete opportunity'),
+    );
+    await tester.ensureVisible(firstDelete);
+    await tester.tap(firstDelete);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Delete opportunity?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Renamed drainage audit'), findsOneWidget);
+
+    // Trigger delete dialog -> Confirm removes the item.
+    await tester.tap(firstDelete);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Delete'),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Renamed drainage audit'), findsNothing);
+    expect(find.byType(OpportunityCard), findsNWidgets(samples.length - 1));
+  });
 }

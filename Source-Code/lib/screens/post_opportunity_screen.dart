@@ -30,17 +30,34 @@ class PostOpportunityScreen extends StatefulWidget {
     super.key,
     this.onSave,
     this.onCancel,
+    this.onDelete,
     this.now,
+    this.initialOpportunity,
+    this.initialParticipantContact,
+    this.initialRequestStatus,
   });
 
-  /// Optional callback invoked with the created [PostedOpportunity] on Save.
+  /// Optional callback invoked with the created or updated [PostedOpportunity]
+  /// on Save.
   final ValueChanged<PostedOpportunity>? onSave;
 
   /// Optional override invoked when Cancel is tapped.
   final VoidCallback? onCancel;
 
+  /// Optional callback invoked after confirming deletion in edit mode.
+  final VoidCallback? onDelete;
+
   /// Optional clock override for deterministic default-date display/testing.
   final DateTime? now;
+
+  /// When provided, opens the screen in edit mode with all fields prefilled.
+  final Opportunity? initialOpportunity;
+
+  /// Prefilled participant contact override used in edit mode.
+  final String? initialParticipantContact;
+
+  /// Prefilled request status used in edit mode.
+  final OpportunityRequestStatus? initialRequestStatus;
 
   @override
   State<PostOpportunityScreen> createState() => _PostOpportunityScreenState();
@@ -58,6 +75,8 @@ class _PostOpportunityScreenState extends State<PostOpportunityScreen> {
   OpportunityRequestStatus _requestStatus = OpportunityRequestStatus.open;
   late DateTime _neededByDate;
 
+  bool get _isEditing => widget.initialOpportunity != null;
+
   DateTime get _today {
     final reference = widget.now ?? DateTime.now();
     return DateTime(reference.year, reference.month, reference.day);
@@ -66,8 +85,23 @@ class _PostOpportunityScreenState extends State<PostOpportunityScreen> {
   @override
   void initState() {
     super.initState();
-    final today = _today;
-    _neededByDate = DateTime(today.year, today.month, today.day + 1);
+    final existing = widget.initialOpportunity;
+    if (existing != null) {
+      final localDate = existing.scheduledDate.toLocal();
+      _titleController.text = existing.title;
+      _locationController.text = existing.location;
+      _contactController.text =
+          widget.initialParticipantContact ?? existing.organization;
+      _notesController.text = existing.summary;
+      _volunteersController.text = '${existing.volunteersNeeded}';
+      _phase = existing.phase;
+      _requestStatus =
+          widget.initialRequestStatus ?? OpportunityRequestStatus.open;
+      _neededByDate = DateTime(localDate.year, localDate.month, localDate.day);
+    } else {
+      final today = _today;
+      _neededByDate = DateTime(today.year, today.month, today.day + 1);
+    }
   }
 
   @override
@@ -133,10 +167,49 @@ class _PostOpportunityScreenState extends State<PostOpportunityScreen> {
     Navigator.of(context).maybePop();
   }
 
+  Future<void> _confirmDelete() async {
+    final existing = widget.initialOpportunity;
+    if (existing == null) return;
+    final colors = Theme.of(context).colorScheme;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        icon: Icon(
+          Icons.delete_outline_rounded,
+          color: colors.error,
+          size: 28,
+        ),
+        title: const Text('Delete opportunity?'),
+        content: Text(
+          'Remove "${existing.title}" from your board? This action cannot be '
+          'undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: colors.error,
+              foregroundColor: colors.onError,
+            ),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    widget.onDelete?.call();
+    Navigator.of(context).pop();
+  }
+
   void _handleSave() {
     FocusScope.of(context).unfocus();
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
+    final existing = widget.initialOpportunity;
     final contact = _contactController.text.trim();
     final notes = _notesController.text.trim();
     final needed = int.tryParse(_volunteersController.text.trim()) ?? 6;
@@ -146,8 +219,10 @@ class _PostOpportunityScreenState extends State<PostOpportunityScreen> {
       OpportunityPhase.prevention => OpportunityUrgency.standard,
     };
 
+    final isDone = _requestStatus == OpportunityRequestStatus.completed ||
+        _requestStatus == OpportunityRequestStatus.closed;
     final opportunity = Opportunity(
-      id: 'opp_${DateTime.now().microsecondsSinceEpoch}',
+      id: existing?.id ?? 'opp_${DateTime.now().microsecondsSinceEpoch}',
       title: _titleController.text.trim(),
       summary: notes,
       organization: contact,
@@ -161,16 +236,16 @@ class _PostOpportunityScreenState extends State<PostOpportunityScreen> {
         9,
       ),
       volunteersNeeded: needed,
-      volunteersJoined: _requestStatus == OpportunityRequestStatus.completed
+      volunteersJoined: isDone
           ? needed
-          : 0,
-      requiredSkills: const ['General support'],
+          : (existing?.volunteersJoined ?? 0).clamp(0, needed),
+      requiredSkills: existing?.requiredSkills ?? const ['General support'],
     );
 
     final result = PostedOpportunity(
       opportunity: opportunity,
       participantContact: contact,
-      requestStatus: _requestStatus,
+      requestStatus: isDone ? OpportunityRequestStatus.closed : _requestStatus,
     );
 
     widget.onSave?.call(result);
@@ -185,7 +260,17 @@ class _PostOpportunityScreenState extends State<PostOpportunityScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Post Opportunity'),
+        title: Text(_isEditing ? 'Edit Opportunity' : 'Post Opportunity'),
+        actions: [
+          if (_isEditing && widget.onDelete != null) ...[
+            IconButton(
+              onPressed: _confirmDelete,
+              tooltip: 'Delete opportunity',
+              icon: Icon(Icons.delete_outline_rounded, color: colors.error),
+            ),
+            const SizedBox(width: AppSpacing.xs),
+          ],
+        ],
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -199,7 +284,9 @@ class _PostOpportunityScreenState extends State<PostOpportunityScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      'New volunteer opportunity',
+                      _isEditing
+                          ? 'Edit volunteer opportunity'
+                          : 'New volunteer opportunity',
                       style: textTheme.headlineSmall?.copyWith(
                         color: colors.onSurface,
                       ),
@@ -410,7 +497,7 @@ class _PostOpportunityScreenState extends State<PostOpportunityScreen> {
                               const SizedBox(width: AppSpacing.md),
                               Expanded(
                                 child: AppButton(
-                                  label: 'Save',
+                                  label: _isEditing ? 'Save changes' : 'Save',
                                   icon: Icons.check_rounded,
                                   onPressed: _handleSave,
                                 ),
@@ -422,7 +509,7 @@ class _PostOpportunityScreenState extends State<PostOpportunityScreen> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             AppButton(
-                              label: 'Save',
+                              label: _isEditing ? 'Save changes' : 'Save',
                               icon: Icons.check_rounded,
                               onPressed: _handleSave,
                             ),

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../models/opportunity_model.dart';
 import '../models/user_model.dart';
 import '../providers/auth_provider.dart';
 import '../providers/opportunities_provider.dart';
@@ -120,6 +121,112 @@ class BoardScreen extends StatelessWidget {
       ?..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(content: Text('Posted "${created.title}" to the board.')),
+      );
+  }
+
+  Future<void> _openEditOpportunity(
+    BuildContext context,
+    Opportunity opportunity,
+  ) async {
+    final provider = context.read<OpportunitiesProvider>();
+    final posted = await Navigator.of(context).push<PostedOpportunity>(
+      MaterialPageRoute<PostedOpportunity>(
+        builder: (_) => PostOpportunityScreen(
+          initialOpportunity: opportunity,
+          initialParticipantContact: provider.contactFor(opportunity),
+          initialRequestStatus: provider.statusFor(opportunity),
+          onDelete: () {
+            provider.deleteOpportunity(opportunity.id);
+            ScaffoldMessenger.maybeOf(context)
+              ?..hideCurrentSnackBar()
+              ..showSnackBar(
+                SnackBar(
+                  content: Text('Deleted "${opportunity.title}".'),
+                ),
+              );
+          },
+        ),
+      ),
+    );
+    if (posted == null || !context.mounted) return;
+
+    final updated = provider.updateOpportunity(
+      id: opportunity.id,
+      title: posted.opportunity.title,
+      phase: posted.opportunity.phase,
+      location: posted.opportunity.location,
+      participantContact: posted.participantContact,
+      notes: posted.opportunity.summary,
+      requestStatus: posted.requestStatus,
+      volunteersNeeded: posted.opportunity.volunteersNeeded,
+      neededByDate: posted.opportunity.scheduledDate,
+      urgency: posted.opportunity.urgency,
+      requiredSkills: posted.opportunity.requiredSkills,
+    );
+
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (updated == null) {
+      messenger
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              provider.errorMessage ?? 'Unable to update opportunity.',
+            ),
+          ),
+        );
+      return;
+    }
+
+    messenger
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text('Updated "${updated.title}".')),
+      );
+  }
+
+  Future<void> _confirmDeleteOpportunity(
+    BuildContext context,
+    Opportunity opportunity,
+  ) async {
+    final colors = Theme.of(context).colorScheme;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        icon: Icon(
+          Icons.delete_outline_rounded,
+          color: colors.error,
+          size: 28,
+        ),
+        title: const Text('Delete opportunity?'),
+        content: Text(
+          'Remove "${opportunity.title}" from your board? This action cannot '
+          'be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: colors.error,
+              foregroundColor: colors.onError,
+            ),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    final removed =
+        context.read<OpportunitiesProvider>().deleteOpportunity(opportunity.id);
+    if (!removed) return;
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text('Deleted "${opportunity.title}".')),
       );
   }
 
@@ -387,6 +494,12 @@ class BoardScreen extends StatelessWidget {
                             participantContact:
                                 opportunitiesProvider.contactFor(opportunity),
                             targetDate: opportunity.scheduledDate,
+                            onTap: () =>
+                                _openEditOpportunity(context, opportunity),
+                            onEdit: () =>
+                                _openEditOpportunity(context, opportunity),
+                            onDelete: () =>
+                                _confirmDeleteOpportunity(context, opportunity),
                             onToggleCompleted: (checked) {
                               opportunitiesProvider.toggleComplete(
                                 opportunity.id,

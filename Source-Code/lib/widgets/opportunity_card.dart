@@ -30,6 +30,8 @@ class OpportunityCard extends StatelessWidget {
     this.participantContact,
     this.targetDate,
     this.onTap,
+    this.onEdit,
+    this.onDelete,
   });
 
   /// Core opportunity model supplying title, phase, summary, and target counts.
@@ -55,6 +57,12 @@ class OpportunityCard extends StatelessWidget {
 
   /// Optional callback invoked when the card body is tapped.
   final VoidCallback? onTap;
+
+  /// Optional callback invoked when the edit action is tapped.
+  final VoidCallback? onEdit;
+
+  /// Optional callback invoked when the delete action is tapped.
+  final VoidCallback? onDelete;
 
   String _formatDate(DateTime dateTime) {
     const months = <String>[
@@ -158,26 +166,55 @@ class OpportunityCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Badges row: phase badge + request status badge
-                Wrap(
-                  spacing: AppSpacing.sm,
-                  runSpacing: AppSpacing.xs,
+                // Badges row: phase badge + request status badge + optional edit/delete
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    _StatusPill(
-                      icon: phaseIcon,
-                      label: opportunity.phase.label,
-                      borderColor: phaseColor.withValues(alpha: 0.30),
-                      backgroundColor: phaseContainer,
-                      foregroundColor: onPhaseColor,
-                      iconColor: phaseColor,
+                    Expanded(
+                      child: Wrap(
+                        spacing: AppSpacing.sm,
+                        runSpacing: AppSpacing.xs,
+                        children: [
+                          _StatusPill(
+                            icon: phaseIcon,
+                            label: opportunity.phase.label,
+                            borderColor: phaseColor.withValues(alpha: 0.30),
+                            backgroundColor: phaseContainer,
+                            foregroundColor: onPhaseColor,
+                            iconColor: phaseColor,
+                          ),
+                          _StatusPill(
+                            label: effectiveStatus.label,
+                            borderColor: statusColor.withValues(alpha: 0.30),
+                            backgroundColor: statusContainer,
+                            foregroundColor: onStatusColor,
+                            dotColor: statusColor,
+                          ),
+                        ],
+                      ),
                     ),
-                    _StatusPill(
-                      label: effectiveStatus.label,
-                      borderColor: statusColor.withValues(alpha: 0.30),
-                      backgroundColor: statusContainer,
-                      foregroundColor: onStatusColor,
-                      dotColor: statusColor,
-                    ),
+                    if (onEdit != null)
+                      IconButton(
+                        onPressed: onEdit,
+                        tooltip: 'Edit opportunity',
+                        visualDensity: VisualDensity.compact,
+                        icon: Icon(
+                          Icons.edit_outlined,
+                          size: 19,
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                    if (onDelete != null)
+                      IconButton(
+                        onPressed: onDelete,
+                        tooltip: 'Delete opportunity',
+                        visualDensity: VisualDensity.compact,
+                        icon: Icon(
+                          Icons.delete_outline_rounded,
+                          size: 19,
+                          color: colors.error,
+                        ),
+                      ),
                   ],
                 ),
                 const SizedBox(height: AppSpacing.sm + 2),
