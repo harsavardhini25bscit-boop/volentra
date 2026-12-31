@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [412596b] - 2026-12-31 14:30:00 IST
+
+- **Progression**: `80373ad` --> `ccb1645` --> `bf5fedb` --> `412596b`
+- **Old Commit Hash**: `bf5fedb`
+- **New Commit Hash**: `412596b`
+- **Timestamp (IST)**: `2026-12-31 14:30:00 IST`
+- **Commit Message**: `feat(ui): add Volentra welcome screen with shield illustration`
+
+### Progression Summary
+Added `Source-Code/lib/screens/welcome_screen.dart` implementing a responsive, accessible Material 3 `WelcomeScreen` styled with the Volentra civic-response theme (`app-theme.dart`).
+Included the Volentra brand header with shield mark and readiness badge, a custom `CustomPainter` vector shield illustration (`_VolentraShieldPainter`) adapting to light/dark themes, headline and mission tagline, and trust highlight pills.
+Added full-width **Register** (`FilledButton.icon`) and **Log in** (`OutlinedButton.icon`) actions with optional callbacks and SnackBar fallback feedback.
+Verified with `flutter analyze lib/screens/welcome_screen.dart` (`No issues found!`, 0 errors/warnings/infos).
+
+### Keylogger Report
+`setup/keylogger/Windows/logs/` contains session log files (including `2026-12-31__14-19-04.log`).
+Log contents were not read because `setup/AGENTS.md` still has unresolved merge conflict markers with conflicting rules on accessing keylogger logs.
+No `.log` files were staged or committed in this checkpoint.
+
+---
+
 ## [80373ad] - 2026-12-31 14:23:30 IST
 
 - **Progression**: `9942621` --> `80373ad`
