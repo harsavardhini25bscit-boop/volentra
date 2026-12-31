@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [e88bf2c] - 2026-12-31 15:46:00 IST
+
+- **Progression**: `3e78394` --> `d221105` --> `e88bf2c`
+- **Old Commit Hash**: `3e78394`
+- **New Commit Hash**: `e88bf2c`
+- **Timestamp (IST)**: `2026-12-31 15:46:00 IST`
+- **Commit Message**: `feat(crud): implement opportunity editing, deletion, and confirmation dialogs`
+
+### Progression Summary
+Added `updateOpportunity` (preserving ID, reusing shared validation, persisting per user, and allowing unchanged existing dates) and `deleteOpportunity` (removing item and all local metadata) in `OpportunitiesProvider`.
+Enhanced `PostOpportunityScreen` with edit mode (`initialOpportunity`, `initialParticipantContact`, `initialRequestStatus`, `onDelete`) that prefills all fields, labels the action **Save changes**, and confirms deletion via a Material 3 `AlertDialog`.
+Added edit and delete icon actions on `OpportunityCard` and wired `BoardScreen` to open prefilled edit mode and show a delete confirmation dialog before calling `deleteOpportunity`.
+Added unit and widget tests across `opportunities_provider_test.dart`, `post_opportunity_screen_test.dart`, and `board_screen_test.dart`; verified with `flutter analyze` (`No issues found!`) and `flutter test` (`+42` passing).
+
+### Keylogger Report
+`setup/keylogger/Windows/logs/` contains session log files (including `2026-12-31__14-19-04.log`).
+Log contents were not read because `setup/AGENTS.md` still has unresolved merge conflict markers with conflicting rules on accessing keylogger logs.
+No `.log` files were staged or committed in this checkpoint.
+
+---
+
 ## [3e78394] - 2026-12-31 15:40:00 IST
 
 - **Progression**: `25458af` --> `d8a5407` --> `3e78394`
