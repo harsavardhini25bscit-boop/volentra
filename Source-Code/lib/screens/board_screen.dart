@@ -9,11 +9,15 @@ import '../theme/app-theme.dart';
 import '../widgets/opportunity_card.dart';
 import 'post_opportunity_screen.dart';
 
+/// Filter options displayed as interactive chips on [BoardScreen].
+enum OpportunityBoardFilter { all, urgent, today, upcoming, done }
+
 /// Authenticated Volentra community response board with personalised
-/// time-of-day greeting, current date, live user/session data, opportunities
-/// list rendered via [ListView.separated] backed by [OpportunitiesProvider],
-/// floating action button to post new opportunities, and a confirmed logout flow.
-class BoardScreen extends StatelessWidget {
+/// time-of-day greeting, current date, live user/session data, resolved
+/// progress summary, interactive filter chips with live counts, date-sorted
+/// sections, floating action button to post new opportunities, and a confirmed
+/// logout flow.
+class BoardScreen extends StatefulWidget {
   const BoardScreen({
     super.key,
     this.onLogout,
@@ -25,6 +29,23 @@ class BoardScreen extends StatelessWidget {
 
   /// Optional clock override for deterministic display/testing.
   final DateTime? now;
+
+  @override
+  State<BoardScreen> createState() => _BoardScreenState();
+}
+
+class _BoardScreenState extends State<BoardScreen> {
+  OpportunityBoardFilter _selectedFilter = OpportunityBoardFilter.all;
+
+  void _selectFilter(OpportunityBoardFilter filter) {
+    setState(() {
+      if (filter != OpportunityBoardFilter.all && _selectedFilter == filter) {
+        _selectedFilter = OpportunityBoardFilter.all;
+      } else {
+        _selectedFilter = filter;
+      }
+    });
+  }
 
   String _greetingFor(DateTime dateTime) {
     final hour = dateTime.hour;
@@ -263,8 +284,8 @@ class BoardScreen extends StatelessWidget {
     );
 
     if (confirmed != true || !context.mounted) return;
-    if (onLogout != null) {
-      onLogout!();
+    if (widget.onLogout != null) {
+      widget.onLogout!();
       return;
     }
     await context.read<AuthProvider>().logout();
@@ -282,7 +303,7 @@ class BoardScreen extends StatelessWidget {
     final opportunities = opportunitiesProvider.opportunities;
     final user = auth.currentUser;
 
-    final currentDate = now ?? DateTime.now();
+    final currentDate = widget.now ?? DateTime.now();
     final formattedDate = _formatDate(currentDate);
     final displayName = user?.name ?? 'Responder';
     final firstName = displayName.trim().split(RegExp(r'\s+')).first;
@@ -291,6 +312,14 @@ class BoardScreen extends StatelessWidget {
     final actionCount = opportunitiesProvider.actionCount;
     final completedCount = opportunitiesProvider.completedCount;
     final sections = opportunitiesProvider.sectionsFor(reference: currentDate);
+    final showUrgent = _selectedFilter == OpportunityBoardFilter.all ||
+        _selectedFilter == OpportunityBoardFilter.urgent;
+    final showToday = _selectedFilter == OpportunityBoardFilter.all ||
+        _selectedFilter == OpportunityBoardFilter.today;
+    final showUpcoming = _selectedFilter == OpportunityBoardFilter.all ||
+        _selectedFilter == OpportunityBoardFilter.upcoming;
+    final showDone = _selectedFilter == OpportunityBoardFilter.all ||
+        _selectedFilter == OpportunityBoardFilter.done;
 
     return Scaffold(
       appBar: AppBar(
@@ -478,72 +507,103 @@ class BoardScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: AppSpacing.md),
 
-                      _OpportunitySection(
-                        title: 'Urgent',
-                        subtitle: 'Overdue · Oldest due date first',
-                        emptyMessage: 'No overdue requests right now.',
-                        icon: Icons.priority_high_rounded,
-                        accent: semantic.critical,
-                        badgeBackground: semantic.criticalContainer,
-                        badgeForeground: semantic.onCriticalContainer,
-                        items: sections.urgent,
-                        provider: opportunitiesProvider,
-                        currentDate: currentDate,
-                        onEdit: (opp) => _openEditOpportunity(context, opp),
-                        onDelete: (opp) =>
-                            _confirmDeleteOpportunity(context, opp),
+                      // Resolved progress summary card
+                      _ResolvedProgressCard(
+                        completedCount: sections.completed.length,
+                        totalCount: opportunities.length,
+                        urgentCount: sections.urgent.length,
+                        todayCount: sections.neededToday.length,
+                        semantic: semantic,
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+
+                      // Interactive filter chips with live counts
+                      _BoardFilterChips(
+                        selectedFilter: _selectedFilter,
+                        totalCount: opportunities.length,
+                        urgentCount: sections.urgent.length,
+                        todayCount: sections.neededToday.length,
+                        upcomingCount: sections.upcoming.length,
+                        doneCount: sections.completed.length,
+                        onSelected: _selectFilter,
+                        semantic: semantic,
                       ),
                       const SizedBox(height: AppSpacing.xl),
 
-                      _OpportunitySection(
-                        title: 'Needed Today',
-                        subtitle: 'Due today · Earliest first',
-                        emptyMessage: 'Nothing due today.',
-                        icon: Icons.today_rounded,
-                        accent: semantic.warning,
-                        badgeBackground: semantic.warningContainer,
-                        badgeForeground: semantic.onWarningContainer,
-                        items: sections.neededToday,
-                        provider: opportunitiesProvider,
-                        currentDate: currentDate,
-                        onEdit: (opp) => _openEditOpportunity(context, opp),
-                        onDelete: (opp) =>
-                            _confirmDeleteOpportunity(context, opp),
-                      ),
-                      const SizedBox(height: AppSpacing.xl),
+                      if (showUrgent) ...[
+                        _OpportunitySection(
+                          title: 'Urgent',
+                          subtitle: 'Overdue · Oldest due date first',
+                          emptyMessage: 'No overdue requests right now.',
+                          icon: Icons.priority_high_rounded,
+                          accent: semantic.critical,
+                          badgeBackground: semantic.criticalContainer,
+                          badgeForeground: semantic.onCriticalContainer,
+                          items: sections.urgent,
+                          provider: opportunitiesProvider,
+                          currentDate: currentDate,
+                          onEdit: (opp) => _openEditOpportunity(context, opp),
+                          onDelete: (opp) =>
+                              _confirmDeleteOpportunity(context, opp),
+                        ),
+                        const SizedBox(height: AppSpacing.xl),
+                      ],
 
-                      _OpportunitySection(
-                        title: 'Upcoming',
-                        subtitle: 'Scheduled ahead · Soonest first',
-                        emptyMessage: 'No upcoming requests scheduled.',
-                        icon: Icons.upcoming_outlined,
-                        accent: colors.primary,
-                        badgeBackground: colors.primaryContainer,
-                        badgeForeground: colors.onPrimaryContainer,
-                        items: sections.upcoming,
-                        provider: opportunitiesProvider,
-                        currentDate: currentDate,
-                        onEdit: (opp) => _openEditOpportunity(context, opp),
-                        onDelete: (opp) =>
-                            _confirmDeleteOpportunity(context, opp),
-                      ),
-                      const SizedBox(height: AppSpacing.xl),
+                      if (showToday) ...[
+                        _OpportunitySection(
+                          title: 'Needed Today',
+                          subtitle: 'Due today · Earliest first',
+                          emptyMessage: 'Nothing due today.',
+                          icon: Icons.today_rounded,
+                          accent: semantic.warning,
+                          badgeBackground: semantic.warningContainer,
+                          badgeForeground: semantic.onWarningContainer,
+                          items: sections.neededToday,
+                          provider: opportunitiesProvider,
+                          currentDate: currentDate,
+                          onEdit: (opp) => _openEditOpportunity(context, opp),
+                          onDelete: (opp) =>
+                              _confirmDeleteOpportunity(context, opp),
+                        ),
+                        const SizedBox(height: AppSpacing.xl),
+                      ],
 
-                      _OpportunitySection(
-                        title: 'Completed',
-                        subtitle: 'Closed · Most recent first',
-                        emptyMessage: 'No completed requests yet.',
-                        icon: Icons.check_circle_outline_rounded,
-                        accent: semantic.success,
-                        badgeBackground: semantic.successContainer,
-                        badgeForeground: semantic.onSuccessContainer,
-                        items: sections.completed,
-                        provider: opportunitiesProvider,
-                        currentDate: currentDate,
-                        onEdit: (opp) => _openEditOpportunity(context, opp),
-                        onDelete: (opp) =>
-                            _confirmDeleteOpportunity(context, opp),
-                      ),
+                      if (showUpcoming) ...[
+                        _OpportunitySection(
+                          title: 'Upcoming',
+                          subtitle: 'Scheduled ahead · Soonest first',
+                          emptyMessage: 'No upcoming requests scheduled.',
+                          icon: Icons.upcoming_outlined,
+                          accent: colors.primary,
+                          badgeBackground: colors.primaryContainer,
+                          badgeForeground: colors.onPrimaryContainer,
+                          items: sections.upcoming,
+                          provider: opportunitiesProvider,
+                          currentDate: currentDate,
+                          onEdit: (opp) => _openEditOpportunity(context, opp),
+                          onDelete: (opp) =>
+                              _confirmDeleteOpportunity(context, opp),
+                        ),
+                        const SizedBox(height: AppSpacing.xl),
+                      ],
+
+                      if (showDone) ...[
+                        _OpportunitySection(
+                          title: 'Completed',
+                          subtitle: 'Closed · Most recent first',
+                          emptyMessage: 'No completed requests yet.',
+                          icon: Icons.check_circle_outline_rounded,
+                          accent: semantic.success,
+                          badgeBackground: semantic.successContainer,
+                          badgeForeground: semantic.onSuccessContainer,
+                          items: sections.completed,
+                          provider: opportunitiesProvider,
+                          currentDate: currentDate,
+                          onEdit: (opp) => _openEditOpportunity(context, opp),
+                          onDelete: (opp) =>
+                              _confirmDeleteOpportunity(context, opp),
+                        ),
+                      ],
                       const SizedBox(height: AppSpacing.xxl),
 
                       // Explicit bottom logout action
@@ -565,6 +625,180 @@ class BoardScreen extends StatelessWidget {
             );
           },
         ),
+      ),
+    );
+  }
+}
+
+class _ResolvedProgressCard extends StatelessWidget {
+  const _ResolvedProgressCard({
+    required this.completedCount,
+    required this.totalCount,
+    required this.urgentCount,
+    required this.todayCount,
+    required this.semantic,
+  });
+
+  final int completedCount;
+  final int totalCount;
+  final int urgentCount;
+  final int todayCount;
+  final VolentraSemanticColors semantic;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final textTheme = theme.textTheme;
+    final progress = totalCount == 0
+        ? 0.0
+        : (completedCount / totalCount).clamp(0.0, 1.0);
+    final percent = (progress * 100).round();
+
+    return Card(
+      child: Padding(
+        padding: AppSpacing.cardPadding,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  Icons.task_alt_rounded,
+                  size: 20,
+                  color: semantic.success,
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    'Resolved progress',
+                    style: textTheme.titleSmall?.copyWith(
+                      color: colors.onSurface,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                Text(
+                  '$percent%',
+                  style: textTheme.titleSmall?.copyWith(
+                    color: semantic.success,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            ClipRRect(
+              borderRadius: AppRadii.borderPill,
+              child: LinearProgressIndicator(
+                value: progress,
+                minHeight: 8,
+                color: semantic.success,
+                backgroundColor: colors.surfaceContainerHighest,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              '$completedCount of $totalCount resolved · '
+              '$urgentCount urgent · $todayCount due today',
+              style: textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BoardFilterChips extends StatelessWidget {
+  const _BoardFilterChips({
+    required this.selectedFilter,
+    required this.totalCount,
+    required this.urgentCount,
+    required this.todayCount,
+    required this.upcomingCount,
+    required this.doneCount,
+    required this.onSelected,
+    required this.semantic,
+  });
+
+  final OpportunityBoardFilter selectedFilter;
+  final int totalCount;
+  final int urgentCount;
+  final int todayCount;
+  final int upcomingCount;
+  final int doneCount;
+  final ValueChanged<OpportunityBoardFilter> onSelected;
+  final VolentraSemanticColors semantic;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          FilterChip(
+            label: Text('All ($totalCount)'),
+            selected: selectedFilter == OpportunityBoardFilter.all,
+            onSelected: (_) => onSelected(OpportunityBoardFilter.all),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          FilterChip(
+            avatar: Icon(
+              Icons.priority_high_rounded,
+              size: 16,
+              color: semantic.critical,
+            ),
+            label: Text('Urgent ($urgentCount)'),
+            selected: selectedFilter == OpportunityBoardFilter.urgent,
+            selectedColor: semantic.criticalContainer,
+            checkmarkColor: semantic.onCriticalContainer,
+            onSelected: (_) => onSelected(OpportunityBoardFilter.urgent),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          FilterChip(
+            avatar: Icon(
+              Icons.today_rounded,
+              size: 16,
+              color: semantic.warning,
+            ),
+            label: Text('Today ($todayCount)'),
+            selected: selectedFilter == OpportunityBoardFilter.today,
+            selectedColor: semantic.warningContainer,
+            checkmarkColor: semantic.onWarningContainer,
+            onSelected: (_) => onSelected(OpportunityBoardFilter.today),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          FilterChip(
+            avatar: Icon(
+              Icons.upcoming_outlined,
+              size: 16,
+              color: colors.primary,
+            ),
+            label: Text('Upcoming ($upcomingCount)'),
+            selected: selectedFilter == OpportunityBoardFilter.upcoming,
+            selectedColor: colors.primaryContainer,
+            checkmarkColor: colors.onPrimaryContainer,
+            onSelected: (_) => onSelected(OpportunityBoardFilter.upcoming),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          FilterChip(
+            avatar: Icon(
+              Icons.check_circle_outline_rounded,
+              size: 16,
+              color: semantic.success,
+            ),
+            label: Text('Done ($doneCount)'),
+            selected: selectedFilter == OpportunityBoardFilter.done,
+            selectedColor: semantic.successContainer,
+            checkmarkColor: semantic.onSuccessContainer,
+            onSelected: (_) => onSelected(OpportunityBoardFilter.done),
+          ),
+        ],
       ),
     );
   }

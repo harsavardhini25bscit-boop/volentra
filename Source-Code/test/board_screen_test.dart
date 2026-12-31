@@ -241,4 +241,61 @@ void main() {
     expect(find.text('Renamed drainage audit'), findsNothing);
     expect(find.byType(OpportunityCard), findsNWidgets(samples.length - 1));
   });
+
+  testWidgets(
+      'filter chips show live counts, filter sections, and update resolved progress',
+      (tester) async {
+    final samples = SampleOpportunities.all;
+    final ref = DateTime(2026, 12, 31, 14, 30);
+
+    await tester.pumpWidget(
+      await wrapWithProviders(
+        child: BoardScreen(now: ref),
+      ),
+    );
+
+    expect(find.text('Resolved progress'), findsOneWidget);
+    expect(find.text('0%'), findsOneWidget);
+    expect(find.text('All (6)'), findsOneWidget);
+    expect(find.text('Urgent (0)'), findsOneWidget);
+    expect(find.text('Today (2)'), findsOneWidget);
+    expect(find.text('Upcoming (4)'), findsOneWidget);
+    expect(find.text('Done (0)'), findsOneWidget);
+
+    // Filter to Today (2 cards).
+    final todayChip = find.widgetWithText(FilterChip, 'Today (2)');
+    await tester.ensureVisible(todayChip);
+    await tester.tap(todayChip);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Needed Today'), findsOneWidget);
+    expect(find.text('Upcoming'), findsNothing);
+    expect(find.byType(OpportunityCard), findsNWidgets(2));
+
+    // Toggle one Today card complete -> counts & progress update live.
+    final toggleIcon = find.descendant(
+      of: find.byType(OpportunityCard).first,
+      matching: find.byIcon(Icons.radio_button_unchecked_rounded),
+    );
+    await tester.ensureVisible(toggleIcon);
+    await tester.tap(toggleIcon);
+    await tester.pumpAndSettle();
+
+    expect(find.text('17%'), findsOneWidget);
+    expect(find.text('Today (1)'), findsOneWidget);
+    expect(find.text('Done (1)'), findsOneWidget);
+    expect(find.byType(OpportunityCard), findsOneWidget);
+
+    // Switch to Done chip to view the completed item.
+    final doneChip = find.widgetWithText(FilterChip, 'Done (1)');
+    await tester.ensureVisible(doneChip);
+    await tester.tap(doneChip);
+    await tester.pumpAndSettle();
+    expect(find.byType(OpportunityCard), findsOneWidget);
+
+    // Tap active Done chip again -> resets to All.
+    await tester.tap(doneChip);
+    await tester.pumpAndSettle();
+    expect(find.byType(OpportunityCard), findsNWidgets(samples.length));
+  });
 }
