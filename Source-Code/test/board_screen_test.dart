@@ -96,56 +96,60 @@ void main() {
     expect(logoutCount, 1);
   });
 
-  testWidgets('displays opportunities via ListView.separated and toggles state',
+  testWidgets('displays sections with counts and toggles item into Completed',
       (tester) async {
     final samples = SampleOpportunities.all;
+    final ref = DateTime(2026, 12, 31, 14, 30);
 
     await tester.pumpWidget(
       await wrapWithProviders(
-        child: BoardScreen(now: DateTime(2026, 12, 31, 14, 30)),
+        child: BoardScreen(now: ref),
       ),
     );
 
-    expect(find.byType(ListView), findsOneWidget);
+    expect(find.byType(ListView), findsWidgets);
     expect(find.byType(OpportunityCard), findsNWidgets(samples.length));
-    expect(find.text(samples.first.title), findsOneWidget);
+    expect(find.text('Urgent'), findsOneWidget);
+    expect(find.text('Needed Today'), findsOneWidget);
+    expect(find.text('Upcoming'), findsOneWidget);
+    expect(find.text('Completed'), findsWidgets);
 
-    final firstToggle = find.descendant(
-      of: find.byType(OpportunityCard).first,
+    final targetTitle =
+        SampleOpportunities.byPhase(OpportunityPhase.action).first.title;
+    final targetCard = find.ancestor(
+      of: find.text(targetTitle),
+      matching: find.byType(OpportunityCard),
+    );
+    final targetToggle = find.descendant(
+      of: targetCard,
       matching: find.byIcon(Icons.radio_button_unchecked_rounded),
     );
-    await tester.ensureVisible(firstToggle);
-    await tester.tap(firstToggle);
+    await tester.ensureVisible(targetToggle);
+    await tester.tap(targetToggle);
     await tester.pumpAndSettle();
 
     expect(
-      find.descendant(
-        of: find.byType(OpportunityCard).first,
-        matching: find.text('Closed'),
-      ),
+      find.descendant(of: targetCard, matching: find.text('Closed')),
       findsOneWidget,
     );
     expect(
       find.descendant(
-        of: find.byType(OpportunityCard).first,
+        of: targetCard,
         matching: find.byIcon(Icons.check_circle_rounded),
       ),
       findsOneWidget,
     );
 
     // Toggle back to Open
-    await tester.tap(
-      find.descendant(
-        of: find.byType(OpportunityCard).first,
-        matching: find.byIcon(Icons.check_circle_rounded),
-      ),
+    final reopenToggle = find.descendant(
+      of: targetCard,
+      matching: find.byIcon(Icons.check_circle_rounded),
     );
+    await tester.ensureVisible(reopenToggle);
+    await tester.tap(reopenToggle);
     await tester.pumpAndSettle();
     expect(
-      find.descendant(
-        of: find.byType(OpportunityCard).first,
-        matching: find.text('Open'),
-      ),
+      find.descendant(of: targetCard, matching: find.text('Open')),
       findsOneWidget,
     );
   });
@@ -170,21 +174,26 @@ void main() {
     tester,
   ) async {
     final samples = SampleOpportunities.all;
+    final ref = DateTime(2026, 12, 31, 14, 30);
     final firstTitle = samples.first.title;
+    final targetCard = find.ancestor(
+      of: find.text(firstTitle),
+      matching: find.byType(OpportunityCard),
+    );
 
     await tester.pumpWidget(
       await wrapWithProviders(
-        child: BoardScreen(now: DateTime(2026, 12, 31, 14, 30)),
+        child: BoardScreen(now: ref),
       ),
     );
 
-    // Open edit mode from first card's edit icon.
-    final firstEdit = find.descendant(
-      of: find.byType(OpportunityCard).first,
+    // Open edit mode from the target card's edit icon.
+    final editIcon = find.descendant(
+      of: targetCard,
       matching: find.byTooltip('Edit opportunity'),
     );
-    await tester.ensureVisible(firstEdit);
-    await tester.tap(firstEdit);
+    await tester.ensureVisible(editIcon);
+    await tester.tap(editIcon);
     await tester.pumpAndSettle();
 
     expect(find.text('Edit Opportunity'), findsOneWidget);
@@ -200,13 +209,17 @@ void main() {
 
     expect(find.text('Renamed drainage audit'), findsOneWidget);
 
+    final renamedCard = find.ancestor(
+      of: find.text('Renamed drainage audit'),
+      matching: find.byType(OpportunityCard),
+    );
     // Trigger delete dialog -> Cancel keeps the item.
-    final firstDelete = find.descendant(
-      of: find.byType(OpportunityCard).first,
+    final deleteIcon = find.descendant(
+      of: renamedCard,
       matching: find.byTooltip('Delete opportunity'),
     );
-    await tester.ensureVisible(firstDelete);
-    await tester.tap(firstDelete);
+    await tester.ensureVisible(deleteIcon);
+    await tester.tap(deleteIcon);
     await tester.pumpAndSettle();
 
     expect(find.text('Delete opportunity?'), findsOneWidget);
@@ -215,7 +228,7 @@ void main() {
     expect(find.text('Renamed drainage audit'), findsOneWidget);
 
     // Trigger delete dialog -> Confirm removes the item.
-    await tester.tap(firstDelete);
+    await tester.tap(deleteIcon);
     await tester.pumpAndSettle();
     await tester.tap(
       find.descendant(

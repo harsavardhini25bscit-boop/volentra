@@ -6,7 +6,16 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/opportunity_model.dart';
+import '../utils/date_helpers.dart';
 import '../widgets/opportunity_card.dart';
+
+/// Grouped and date-sorted opportunity lists displayed on the Volentra board.
+typedef OpportunityBoardSections = ({
+  List<Opportunity> urgent,
+  List<Opportunity> neededToday,
+  List<Opportunity> upcoming,
+  List<Opportunity> completed,
+});
 
 /// State manager for Volentra volunteer opportunities, exposing validated
 /// creation with guaranteed unique IDs, completion tracking, per-item
@@ -69,6 +78,61 @@ class OpportunitiesProvider extends ChangeNotifier {
 
   /// Number of opportunities currently marked completed.
   int get completedCount => _completedIds.length;
+
+  /// Organizes opportunities into **Urgent** (overdue), **Needed Today**,
+  /// **Upcoming**, and **Completed** sections with deterministic date-based
+  /// sorting:
+  /// * `urgent`: oldest due date first (most overdue at the top).
+  /// * `neededToday`: earliest scheduled timestamp first.
+  /// * `upcoming`: soonest due date first.
+  /// * `completed`: most recently scheduled date first.
+  OpportunityBoardSections sectionsFor({DateTime? reference}) {
+    final ref = reference ?? now ?? DateTime.now();
+    final urgent = <Opportunity>[];
+    final neededToday = <Opportunity>[];
+    final upcoming = <Opportunity>[];
+    final completed = <Opportunity>[];
+
+    for (final opportunity in _opportunities) {
+      if (_completedIds.contains(opportunity.id)) {
+        completed.add(opportunity);
+      } else if (DateHelpers.isOverdue(
+        opportunity.scheduledDate,
+        reference: ref,
+      )) {
+        urgent.add(opportunity);
+      } else if (DateHelpers.isDueToday(
+        opportunity.scheduledDate,
+        reference: ref,
+      )) {
+        neededToday.add(opportunity);
+      } else {
+        upcoming.add(opportunity);
+      }
+    }
+
+    int byDateAsc(Opportunity a, Opportunity b) {
+      final dateCmp = a.scheduledDate.compareTo(b.scheduledDate);
+      return dateCmp != 0 ? dateCmp : a.title.compareTo(b.title);
+    }
+
+    int byDateDesc(Opportunity a, Opportunity b) {
+      final dateCmp = b.scheduledDate.compareTo(a.scheduledDate);
+      return dateCmp != 0 ? dateCmp : a.title.compareTo(b.title);
+    }
+
+    urgent.sort(byDateAsc);
+    neededToday.sort(byDateAsc);
+    upcoming.sort(byDateAsc);
+    completed.sort(byDateDesc);
+
+    return (
+      urgent: List<Opportunity>.unmodifiable(urgent),
+      neededToday: List<Opportunity>.unmodifiable(neededToday),
+      upcoming: List<Opportunity>.unmodifiable(upcoming),
+      completed: List<Opportunity>.unmodifiable(completed),
+    );
+  }
 
   /// Latest validation error from [addOpportunity], if any.
   String? get errorMessage => _errorMessage;

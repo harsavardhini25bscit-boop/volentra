@@ -247,4 +247,57 @@ void main() {
     expect(restored.totalCount, 5);
     expect(restored.opportunities.any((o) => o.id == target.id), isFalse);
   });
+
+  test('sectionsFor groups into Urgent, Needed Today, Upcoming, and Completed '
+      'with date-based sorting', () {
+    Opportunity makeOpp(String id, String title, DateTime date) => Opportunity(
+          id: id,
+          title: title,
+          summary: 'Summary',
+          organization: 'Org',
+          location: 'Zone',
+          phase: OpportunityPhase.action,
+          urgency: OpportunityUrgency.standard,
+          scheduledDate: date,
+          volunteersNeeded: 5,
+          volunteersJoined: 0,
+          requiredSkills: const ['Support'],
+        );
+
+    final ref = DateTime(2026, 12, 31, 12, 0);
+    final provider = OpportunitiesProvider(
+      now: ref,
+      initialOpportunities: <Opportunity>[
+        makeOpp('over_recent', 'Yesterday overdue', DateTime(2026, 12, 30, 9)),
+        makeOpp('over_oldest', 'Oldest overdue', DateTime(2026, 12, 27, 9)),
+        makeOpp('today_late', 'Today evening', DateTime(2026, 12, 31, 18)),
+        makeOpp('today_early', 'Today morning', DateTime(2026, 12, 31, 8)),
+        makeOpp('up_later', 'Next week', DateTime(2027, 1, 7, 9)),
+        makeOpp('up_soon', 'Tomorrow', DateTime(2027, 1, 1, 9)),
+        makeOpp('done_old', 'Done earlier', DateTime(2026, 12, 20, 9)),
+        makeOpp('done_new', 'Done recently', DateTime(2026, 12, 29, 9)),
+      ],
+    );
+    provider.toggleComplete('done_old', true);
+    provider.toggleComplete('done_new', true);
+
+    final sections = provider.sectionsFor(reference: ref);
+
+    expect(
+      sections.urgent.map((o) => o.id).toList(),
+      ['over_oldest', 'over_recent'],
+    );
+    expect(
+      sections.neededToday.map((o) => o.id).toList(),
+      ['today_early', 'today_late'],
+    );
+    expect(
+      sections.upcoming.map((o) => o.id).toList(),
+      ['up_soon', 'up_later'],
+    );
+    expect(
+      sections.completed.map((o) => o.id).toList(),
+      ['done_new', 'done_old'],
+    );
+  });
 }

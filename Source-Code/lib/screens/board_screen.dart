@@ -290,6 +290,7 @@ class BoardScreen extends StatelessWidget {
 
     final actionCount = opportunitiesProvider.actionCount;
     final completedCount = opportunitiesProvider.completedCount;
+    final sections = opportunitiesProvider.sectionsFor(reference: currentDate);
 
     return Scaffold(
       appBar: AppBar(
@@ -476,39 +477,72 @@ class BoardScreen extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: AppSpacing.md),
-                      ListView.separated(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        itemCount: opportunities.length,
-                        separatorBuilder: (_, _) =>
-                            const SizedBox(height: AppSpacing.md),
-                        itemBuilder: (context, index) {
-                          final opportunity = opportunities[index];
-                          final isCompleted =
-                              opportunitiesProvider.isCompleted(opportunity.id);
-                          return OpportunityCard(
-                            opportunity: opportunity,
-                            isCompleted: isCompleted,
-                            requestStatus:
-                                opportunitiesProvider.statusFor(opportunity),
-                            participantContact:
-                                opportunitiesProvider.contactFor(opportunity),
-                            targetDate: opportunity.scheduledDate,
-                            now: currentDate,
-                            onTap: () =>
-                                _openEditOpportunity(context, opportunity),
-                            onEdit: () =>
-                                _openEditOpportunity(context, opportunity),
-                            onDelete: () =>
-                                _confirmDeleteOpportunity(context, opportunity),
-                            onToggleCompleted: (checked) {
-                              opportunitiesProvider.toggleComplete(
-                                opportunity.id,
-                                checked,
-                              );
-                            },
-                          );
-                        },
+
+                      _OpportunitySection(
+                        title: 'Urgent',
+                        subtitle: 'Overdue · Oldest due date first',
+                        emptyMessage: 'No overdue requests right now.',
+                        icon: Icons.priority_high_rounded,
+                        accent: semantic.critical,
+                        badgeBackground: semantic.criticalContainer,
+                        badgeForeground: semantic.onCriticalContainer,
+                        items: sections.urgent,
+                        provider: opportunitiesProvider,
+                        currentDate: currentDate,
+                        onEdit: (opp) => _openEditOpportunity(context, opp),
+                        onDelete: (opp) =>
+                            _confirmDeleteOpportunity(context, opp),
+                      ),
+                      const SizedBox(height: AppSpacing.xl),
+
+                      _OpportunitySection(
+                        title: 'Needed Today',
+                        subtitle: 'Due today · Earliest first',
+                        emptyMessage: 'Nothing due today.',
+                        icon: Icons.today_rounded,
+                        accent: semantic.warning,
+                        badgeBackground: semantic.warningContainer,
+                        badgeForeground: semantic.onWarningContainer,
+                        items: sections.neededToday,
+                        provider: opportunitiesProvider,
+                        currentDate: currentDate,
+                        onEdit: (opp) => _openEditOpportunity(context, opp),
+                        onDelete: (opp) =>
+                            _confirmDeleteOpportunity(context, opp),
+                      ),
+                      const SizedBox(height: AppSpacing.xl),
+
+                      _OpportunitySection(
+                        title: 'Upcoming',
+                        subtitle: 'Scheduled ahead · Soonest first',
+                        emptyMessage: 'No upcoming requests scheduled.',
+                        icon: Icons.upcoming_outlined,
+                        accent: colors.primary,
+                        badgeBackground: colors.primaryContainer,
+                        badgeForeground: colors.onPrimaryContainer,
+                        items: sections.upcoming,
+                        provider: opportunitiesProvider,
+                        currentDate: currentDate,
+                        onEdit: (opp) => _openEditOpportunity(context, opp),
+                        onDelete: (opp) =>
+                            _confirmDeleteOpportunity(context, opp),
+                      ),
+                      const SizedBox(height: AppSpacing.xl),
+
+                      _OpportunitySection(
+                        title: 'Completed',
+                        subtitle: 'Closed · Most recent first',
+                        emptyMessage: 'No completed requests yet.',
+                        icon: Icons.check_circle_outline_rounded,
+                        accent: semantic.success,
+                        badgeBackground: semantic.successContainer,
+                        badgeForeground: semantic.onSuccessContainer,
+                        items: sections.completed,
+                        provider: opportunitiesProvider,
+                        currentDate: currentDate,
+                        onEdit: (opp) => _openEditOpportunity(context, opp),
+                        onDelete: (opp) =>
+                            _confirmDeleteOpportunity(context, opp),
                       ),
                       const SizedBox(height: AppSpacing.xxl),
 
@@ -532,6 +566,144 @@ class BoardScreen extends StatelessWidget {
           },
         ),
       ),
+    );
+  }
+}
+
+class _OpportunitySection extends StatelessWidget {
+  const _OpportunitySection({
+    required this.title,
+    required this.subtitle,
+    required this.emptyMessage,
+    required this.icon,
+    required this.accent,
+    required this.badgeBackground,
+    required this.badgeForeground,
+    required this.items,
+    required this.provider,
+    required this.currentDate,
+    required this.onEdit,
+    required this.onDelete,
+  });
+
+  final String title;
+  final String subtitle;
+  final String emptyMessage;
+  final IconData icon;
+  final Color accent;
+  final Color badgeBackground;
+  final Color badgeForeground;
+  final List<Opportunity> items;
+  final OpportunitiesProvider provider;
+  final DateTime currentDate;
+  final ValueChanged<Opportunity> onEdit;
+  final ValueChanged<Opportunity> onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final textTheme = theme.textTheme;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                color: badgeBackground,
+                borderRadius: AppRadii.borderSm,
+              ),
+              child: Icon(icon, size: 18, color: accent),
+            ),
+            const SizedBox(width: AppSpacing.sm + 2),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: textTheme.titleMedium?.copyWith(
+                      color: colors.onSurface,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(
+                    subtitle,
+                    style: textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.sm + 2,
+                vertical: AppSpacing.xs,
+              ),
+              decoration: BoxDecoration(
+                color: badgeBackground,
+                borderRadius: AppRadii.borderPill,
+                border: Border.all(color: accent.withValues(alpha: 0.30)),
+              ),
+              child: Text(
+                '${items.length}',
+                style: textTheme.labelMedium?.copyWith(
+                  color: badgeForeground,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.md),
+        if (items.isEmpty)
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.lg,
+              vertical: AppSpacing.md,
+            ),
+            decoration: BoxDecoration(
+              color: colors.surfaceContainerLow,
+              borderRadius: AppRadii.borderMd,
+              border: Border.all(color: colors.outlineVariant),
+            ),
+            child: Text(
+              emptyMessage,
+              style: textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          )
+        else
+          ListView.separated(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: items.length,
+            separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
+            itemBuilder: (context, index) {
+              final opportunity = items[index];
+              return OpportunityCard(
+                opportunity: opportunity,
+                isCompleted: provider.isCompleted(opportunity.id),
+                requestStatus: provider.statusFor(opportunity),
+                participantContact: provider.contactFor(opportunity),
+                targetDate: opportunity.scheduledDate,
+                now: currentDate,
+                onTap: () => onEdit(opportunity),
+                onEdit: () => onEdit(opportunity),
+                onDelete: () => onDelete(opportunity),
+                onToggleCompleted: (checked) {
+                  provider.toggleComplete(opportunity.id, checked);
+                },
+              );
+            },
+          ),
+      ],
     );
   }
 }
