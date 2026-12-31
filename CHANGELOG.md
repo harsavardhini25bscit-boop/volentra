@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [3e5b2ae] - 2026-12-31 16:00:00 IST
+
+- **Progression**: `12a5c77` --> `6c53454` --> `3e5b2ae`
+- **Old Commit Hash**: `12a5c77`
+- **New Commit Hash**: `3e5b2ae`
+- **Timestamp (IST)**: `2026-12-31 16:00:00 IST`
+- **Commit Message**: `feat(ui): organize board into Urgent, Needed Today, Upcoming, and Completed sections`
+
+### Progression Summary
+Added `OpportunityBoardSections` and `sectionsFor({DateTime? reference})` in `OpportunitiesProvider` (`Source-Code/lib/providers/opportunities_provider.dart`) to partition opportunities into **Urgent** (overdue, oldest first), **Needed Today** (earliest first), **Upcoming** (soonest first), and **Completed** (most recent first).
+Updated `BoardScreen` (`Source-Code/lib/screens/board_screen.dart`) with four `_OpportunitySection` headers featuring semantic icons, sort subtitles, live count pills, empty-section indicators, and `ListView.separated` card lists.
+Added unit tests in `opportunities_provider_test.dart` for grouping and date-based sorting, and updated `board_screen_test.dart` to verify all four sections and moving toggled items into `Completed`.
+Verified with `flutter analyze` (`No issues found!`) and `flutter test --no-test-assets test/board_screen_test.dart` (`+5: All tests passed!`).
+
+### Keylogger Report
+`setup/keylogger/Windows/logs/` contains session log files (including `2026-12-31__14-19-04.log`).
+Log contents were not read because `setup/AGENTS.md` still has unresolved merge conflict markers with conflicting rules on accessing keylogger logs.
+No `.log` files were staged or committed in this checkpoint.
+
+---
+
 ## [12a5c77] - 2026-12-31 15:54:00 IST
 
 - **Progression**: `beea1a9` --> `2d25ed6` --> `12a5c77`
